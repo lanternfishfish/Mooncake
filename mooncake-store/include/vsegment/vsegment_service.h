@@ -5,7 +5,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <semaphore>
 #include <set>
 #include <string>
 #include <thread>
@@ -132,7 +131,11 @@ class VSegmentService final {
    private:
     std::shared_ptr<VSegmentManager> FindPartition(
         const std::string& partition_id);
-    void RefreshLoop();
+    // Per-Start stop ticket. A thread only observes the context it was
+    // created with, so a token left over by one generation can never wake a
+    // later generation.
+    struct RefreshContext;
+    void RefreshLoop(std::shared_ptr<RefreshContext> context);
 
     PartitionPhysicalQuotaSnapshot quota_snapshot_;
     // Immutable indexes avoid scanning all quotas for each acquired slot.
@@ -146,13 +149,13 @@ class VSegmentService final {
     std::chrono::milliseconds metrics_refresh_interval_;
     std::atomic<int64_t> last_metrics_refresh_ns_{0};
     std::mutex metrics_refresh_mutex_;
-    // Refresh-thread lifecycle. Stop() sets the flag and releases the
-    // semaphore so an in-flight sleep returns immediately; start/stop are
-    // serialized by refresh_start_mutex_ and are idempotent.
+    // Refresh-thread lifecycle. Start() publishes a fresh context and a new
+    // thread; Stop() retires the context, wakes the sleep, and joins. Both are
+    // serialized by refresh_start_mutex_ and are idempotent. joinable() is the
+    // single source of truth for "a refresh thread is running".
     std::mutex refresh_start_mutex_;
     std::thread refresh_thread_;
-    std::atomic<bool> refresh_running_{false};
-    std::binary_semaphore refresh_stop_sem_{0};
+    std::shared_ptr<RefreshContext> refresh_context_;
 };
 
 }  // namespace mooncake::vsegment

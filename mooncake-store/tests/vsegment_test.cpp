@@ -2470,6 +2470,30 @@ TEST(VSegmentServiceTest, StartStopAcrossGenerations) {
     second.Stop();
 }
 
+TEST(VSegmentServiceTest, StartStopStartRefreshesAgain) {
+    const std::string name =
+        "mooncake_vsegment_metrics_last_refresh_timestamp_seconds";
+    VSegmentService service(MetricTestSnapshot(),
+                            std::chrono::milliseconds(20));
+    service.Start();
+    const auto first =
+        WaitForNonZeroMetric(name, std::chrono::milliseconds(2000));
+    ASSERT_NE(first, 0u);
+    service.Stop();
+    EXPECT_EQ(MetricValue(name), 0u);
+
+    // Restarting the same instance must not observe a stop token left over by
+    // the previous generation; the new loop has to refresh again.
+    service.Start();
+    const auto second =
+        WaitForNonZeroMetric(name, std::chrono::milliseconds(1000));
+    ASSERT_NE(second, 0u);
+    const auto third =
+        WaitForMetricChange(name, second, std::chrono::milliseconds(3000));
+    EXPECT_GT(third, second);
+    service.Stop();
+}
+
 TEST(VSegmentServiceTest, RejectsDescriptorMismatchBeforeCommit) {
     PartitionPhysicalQuotaSnapshot snapshot;
     snapshot.config_generation = 1;

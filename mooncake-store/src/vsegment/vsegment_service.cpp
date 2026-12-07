@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cstdlib>
 #include <exception>
+#include <semaphore>
 #include <string_view>
 #include <system_error>
 
@@ -12,6 +13,13 @@
 #include "vsegment/vsegment_metrics.h"
 
 namespace mooncake::vsegment {
+
+struct VSegmentService::RefreshContext {
+    std::atomic<bool> stop{false};
+    // Poked by Stop() so a sleeping loop exits without waiting a full period.
+    std::binary_semaphore wake{0};
+};
+
 namespace {
 
 constexpr char kMetricsRefreshIntervalMsEnv[] =
@@ -84,42 +92,52 @@ VSegmentService::~VSegmentService() { Stop(); }
 void VSegmentService::Start() {
     std::lock_guard<std::mutex> lock(refresh_start_mutex_);
     if (metrics_refresh_interval_.count() <= 0) return;
-    if (refresh_running_.exchange(true)) return;
+    // joinable() is the single source of truth: Stop() always joins before it
+    // returns, so a non-joinable thread means no generation is running.
+    if (refresh_thread_.joinable()) return;
+    auto context = std::make_shared<RefreshContext>();
     // A new serving generation starts from zero so a promoted instance does
     // not keep showing the previous leader's gauges.
     VSegmentMetrics::Instance().SetGauges(VSegmentGaugeValues{});
     try {
-        refresh_thread_ = std::thread([this] { RefreshLoop(); });
+        refresh_thread_ = std::thread(
+            [this, context] { RefreshLoop(context); });
     } catch (const std::system_error& error) {
         // Metrics are best-effort: never fail the serving path because the
         // refresh thread could not be created. Ownership changes still
         // refresh synchronously through RefreshMetrics(true).
-        refresh_running_.store(false);
         LOG(WARNING) << "vsegment metrics refresh thread unavailable: "
                      << error.what();
+        return;
     }
+    refresh_context_ = std::move(context);
 }
 
 void VSegmentService::Stop() {
     std::lock_guard<std::mutex> lock(refresh_start_mutex_);
-    if (refresh_running_.exchange(false)) {
+    // Retire this generation's ticket first: the loop stops observing it, and
+    // whatever wake-up token is left dies with the context instead of leaking
+    // into the next Start().
+    auto context = std::move(refresh_context_);
+    if (context) {
+        context->stop.store(true, std::memory_order_release);
         // Wake the loop from try_acquire_for(interval) without waiting a period.
-        refresh_stop_sem_.release();
+        context->wake.release();
     }
     if (refresh_thread_.joinable()) refresh_thread_.join();
     // A demoted instance must not keep showing the previous leader's values.
     VSegmentMetrics::Instance().SetGauges(VSegmentGaugeValues{});
 }
 
-void VSegmentService::RefreshLoop() {
+void VSegmentService::RefreshLoop(std::shared_ptr<RefreshContext> context) {
     // Clamp to one hour: the configured interval may be as large as
     // kMaxMetricsRefreshIntervalMs, and steady_clock + interval would overflow.
     const auto wait_interval = std::min(
         metrics_refresh_interval_,
         std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::hours(1)));
-    while (refresh_running_.load(std::memory_order_acquire)) {
-        if (refresh_stop_sem_.try_acquire_for(wait_interval)) break;
+    while (!context->stop.load(std::memory_order_acquire)) {
+        if (context->wake.try_acquire_for(wait_interval)) break;
         try {
             RefreshMetrics(true);
         } catch (const std::exception& error) {
