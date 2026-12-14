@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="882" viewBox="0 0 1200 882" role="img">
+<title>同一份副本的两种放置方式</title>
+<style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<rect x="1" y="1" width="1198" height="880" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="13"/><rect x="23" y="20" width="56" height="41" fill="#142e45" stroke="#142e45" stroke-width="1.5" rx="7"/>
+<text x="51" y="48" font-size="22" fill="#fff" font-weight="600" text-anchor="middle">02</text>
+<text x="97" y="50" font-size="27" fill="#142e45" font-weight="700" text-anchor="start">一份副本的两种放置方式</text>
+<rect x="24" y="81" width="562" height="603" fill="#f8fbfd" stroke="#b6cbdc" stroke-width="1.5" rx="10"/>
+<rect x="39" y="95" width="532" height="48" fill="#4a6376" stroke="#4a6376" stroke-width="1.5" rx="7"/>
+<text x="305" y="126" font-size="21" fill="#fff" font-weight="600" text-anchor="middle">现状　/　普通内存副本</text>
+<rect x="49" y="161" width="512" height="87" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="305" y="194" font-size="22" fill="#142e45" font-weight="600" text-anchor="middle">Store Master</text>
+<text x="305" y="227" font-size="20" fill="#4a6376" font-weight="500" text-anchor="middle">键 → 物理段 A、偏移、长度</text>
+<path d="M305 248L305 287" fill="none" stroke="#4a6376" stroke-width="2.6"/><path fill="#4a6376" d="M298 285h14l-7 10z"/>
+<text x="321" y="277" font-size="16" fill="#4a6376" font-weight="500" text-anchor="start">描述符</text>
+<rect x="49" y="296" width="512" height="175" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="305" y="328" font-size="20" fill="#142e45" font-weight="600" text-anchor="middle">Store 客户端 / Transfer Engine</text>
+<text x="305" y="357" font-size="18" fill="#4a6376" font-weight="500" text-anchor="middle">一个连续区间</text>
+<rect x="77" y="375" width="456" height="35" fill="#dbeaff" stroke="#185fa6" stroke-width="1.5" rx="7"/>
+<text x="305" y="399" font-size="18" fill="#185fa6" font-weight="600" text-anchor="middle">物理段 A</text>
+<rect x="115" y="419" width="380" height="36" fill="#142e45" stroke="#142e45" stroke-width="1.5" rx="4"/>
+<text x="305" y="444" font-size="19" fill="#fff" font-weight="600" text-anchor="middle">值（10 MiB）</text>
+<path d="M129 471L129 522" fill="none" stroke="#185fa6" stroke-width="2.6"/><path fill="#185fa6" d="M122 520h14l-7 10z"/>
+<rect x="49" y="530" width="160" height="90" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="129" y="561" font-size="19" fill="#142e45" font-weight="600" text-anchor="middle">主机 A</text>
+<rect x="57" y="574" width="144" height="36" fill="#dbeaff" stroke="#185fa6" stroke-width="1.5" rx="4"/>
+<text x="129" y="599" font-size="18" fill="#185fa6" font-weight="600" text-anchor="middle">10 MiB</text>
+<rect x="225" y="530" width="160" height="90" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="305" y="561" font-size="19" fill="#4a6376" font-weight="600" text-anchor="middle">主机 B</text>
+<rect x="233" y="574" width="144" height="36" fill="#edf4f8" stroke="#b6cbdc" stroke-width="1.5" rx="4"/>
+<text x="305" y="599" font-size="18" fill="#4a6376" font-weight="600" text-anchor="middle">空闲</text>
+<rect x="401" y="530" width="160" height="90" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="481" y="561" font-size="19" fill="#4a6376" font-weight="600" text-anchor="middle">主机 C</text>
+<rect x="409" y="574" width="144" height="36" fill="#edf4f8" stroke="#b6cbdc" stroke-width="1.5" rx="4"/>
+<text x="481" y="599" font-size="18" fill="#4a6376" font-weight="600" text-anchor="middle">空闲</text>
+<text x="305" y="661" font-size="19" fill="#4a6376" font-weight="600" text-anchor="middle">全部数据写入同一个段。</text>
+<rect x="614" y="81" width="562" height="603" fill="#f8fbfd" stroke="#b6cbdc" stroke-width="1.5" rx="10"/>
+<rect x="629" y="95" width="532" height="48" fill="#185fa6" stroke="#185fa6" stroke-width="1.5" rx="7"/>
+<text x="895" y="126" font-size="21" fill="#fff" font-weight="600" text-anchor="middle">提案　/　VSegment 副本</text>
+<rect x="639" y="161" width="512" height="87" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="895" y="194" font-size="22" fill="#142e45" font-weight="600" text-anchor="middle">Store Master</text>
+<text x="895" y="227" font-size="20" fill="#185fa6" font-weight="500" text-anchor="middle">键 → VSegment 2、偏移、长度</text>
+<path d="M895 248L895 287" fill="none" stroke="#4a6376" stroke-width="2.6"/><path fill="#4a6376" d="M888 285h14l-7 10z"/>
+<text x="911" y="277" font-size="16" fill="#4a6376" font-weight="500" text-anchor="start">描述符与布局</text>
+<rect x="639" y="296" width="512" height="175" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="895" y="328" font-size="20" fill="#142e45" font-weight="600" text-anchor="middle">Store 客户端 / Transfer Engine</text>
+<text x="895" y="357" font-size="18" fill="#4a6376" font-weight="500" text-anchor="middle">每条条带 2 MiB</text>
+<rect x="668" y="375" width="74" height="35" fill="#ccf1e7" stroke="#037964" stroke-width="1.5" rx="4"/>
+<text x="705" y="399" font-size="19" fill="#037964" font-weight="600" text-anchor="middle">B</text>
+<rect x="744" y="375" width="74" height="35" fill="#ffebc7" stroke="#a95a0e" stroke-width="1.5" rx="4"/>
+<text x="781" y="399" font-size="19" fill="#a95a0e" font-weight="600" text-anchor="middle">C</text>
+<rect x="820" y="375" width="74" height="35" fill="#dbeaff" stroke="#185fa6" stroke-width="1.5" rx="4"/>
+<text x="857" y="399" font-size="19" fill="#185fa6" font-weight="600" text-anchor="middle">A</text>
+<rect x="896" y="375" width="74" height="35" fill="#ccf1e7" stroke="#037964" stroke-width="1.5" rx="4"/>
+<text x="933" y="399" font-size="19" fill="#037964" font-weight="600" text-anchor="middle">B</text>
+<rect x="972" y="375" width="74" height="35" fill="#ffebc7" stroke="#a95a0e" stroke-width="1.5" rx="4"/>
+<text x="1009" y="399" font-size="19" fill="#a95a0e" font-weight="600" text-anchor="middle">C</text>
+<rect x="1048" y="375" width="74" height="35" fill="#dbeaff" stroke="#185fa6" stroke-width="1.5" rx="4"/>
+<text x="1085" y="399" font-size="19" fill="#185fa6" font-weight="600" text-anchor="middle">A</text>
+<rect x="705" y="419" width="380" height="36" fill="#142e45" stroke="#142e45" stroke-width="1.5" rx="4"/>
+<text x="895" y="444" font-size="19" fill="#fff" font-weight="600" text-anchor="middle">值（10 MiB）</text>
+<path d="M719 471L719 522" fill="none" stroke="#185fa6" stroke-width="2.6"/><path fill="#185fa6" d="M712 520h14l-7 10z"/>
+<rect x="639" y="530" width="160" height="90" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="719" y="561" font-size="19" fill="#142e45" font-weight="600" text-anchor="middle">主机 A</text>
+<rect x="647" y="574" width="144" height="36" fill="#dbeaff" stroke="#185fa6" stroke-width="1.5" rx="4"/>
+<text x="719" y="599" font-size="18" fill="#185fa6" font-weight="600" text-anchor="middle">3 MiB</text>
+<path d="M895 471L895 522" fill="none" stroke="#037964" stroke-width="2.6"/><path fill="#037964" d="M888 520h14l-7 10z"/>
+<rect x="815" y="530" width="160" height="90" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="895" y="561" font-size="19" fill="#142e45" font-weight="600" text-anchor="middle">主机 B</text>
+<rect x="823" y="574" width="144" height="36" fill="#ccf1e7" stroke="#037964" stroke-width="1.5" rx="4"/>
+<text x="895" y="599" font-size="18" fill="#037964" font-weight="600" text-anchor="middle">3 MiB</text>
+<path d="M1071 471L1071 522" fill="none" stroke="#a95a0e" stroke-width="2.6"/><path fill="#a95a0e" d="M1064 520h14l-7 10z"/>
+<rect x="991" y="530" width="160" height="90" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="1071" y="561" font-size="19" fill="#142e45" font-weight="600" text-anchor="middle">主机 C</text>
+<rect x="999" y="574" width="144" height="36" fill="#ffebc7" stroke="#a95a0e" stroke-width="1.5" rx="4"/>
+<text x="1071" y="599" font-size="18" fill="#a95a0e" font-weight="600" text-anchor="middle">4 MiB</text>
+<text x="895" y="661" font-size="19" fill="#185fa6" font-weight="600" text-anchor="middle">客户端并行写入三个成员。</text>
+<text x="35" y="731" font-size="21" fill="#142e45" font-weight="700" text-anchor="start">条带化 Put / Get</text>
+<path d="M242 725L1168 725" fill="none" stroke="#b6cbdc" stroke-width="2"/>
+<text x="210" y="783" font-size="21" fill="#185fa6" font-weight="600" text-anchor="middle">拆分区间</text>
+<text x="210" y="822" font-size="19" fill="#142e45" font-weight="500" text-anchor="middle">按条带边界和客户端</text>
+<text x="210" y="852" font-size="19" fill="#142e45" font-weight="500" text-anchor="middle">缓冲区边界拆分。</text>
+<text x="405" y="815" font-size="32" fill="#4a6376" font-weight="600" text-anchor="middle">→</text>
+<text x="600" y="783" font-size="21" fill="#185fa6" font-weight="600" text-anchor="middle">并行传输</text>
+<text x="600" y="822" font-size="19" fill="#142e45" font-weight="500" text-anchor="middle">Transfer Engine 直接与</text>
+<text x="600" y="852" font-size="19" fill="#142e45" font-weight="500" text-anchor="middle">各台主机并行传输数据。</text>
+<text x="795" y="815" font-size="32" fill="#4a6376" font-weight="600" text-anchor="middle">→</text>
+<text x="990" y="783" font-size="21" fill="#185fa6" font-weight="600" text-anchor="middle">等待所有片段完成</text>
+<text x="990" y="822" font-size="19" fill="#142e45" font-weight="500" text-anchor="middle">全部传输成功后才调用</text>
+<text x="990" y="852" font-size="19" fill="#142e45" font-weight="500" text-anchor="middle">PutEnd 或返回读取结果。</text>
+</svg>

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 552" width="1080" height="552" role="img" aria-labelledby="title desc">
+  <title id="title">淘汰前后，分区资源池与卷内空间的变化</title>
+
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; fill: #17354d; font-size: 20px; }
+    .title { font-size: 25px; font-weight: 700; }
+    .row { font-weight: 600; text-anchor: end; }
+    .cap { font-size: 18px; font-weight: 500; fill: #475f71; text-anchor: end; }
+    .member { fill: #097964; }
+    .ordinary { fill: #ffe3b4; }
+    .vacant { fill: #eaf0f5; }
+    .logical { fill: #d9f2eb; }
+    .striped { fill: #235f9b; }
+    .cell { text-anchor: middle; font-weight: 600; }
+    .white { fill: #fff; }
+    .gold { fill: #723f07; }
+    .gray { fill: #425d71; }
+    .green { fill: #075f50; }
+    .seam { stroke: white; stroke-width: 3; }
+  </style>
+  <!-- 48 units = 1 MiB in both panels. The bars show ranges, not stripes. -->
+  <rect x="1" y="1" width="1078" height="550" rx="16" fill="#fff" stroke="#c7d4df" stroke-width="2"/>
+  <text x="32" y="45" class="title">PT 8192 的物理空间</text>
+  <text x="1034" y="44" class="cap">每台主机 16 MiB · 淘汰前后保持不变</text>
+  <g transform="translate(170 68)">
+    <text x="-24" y="34" class="row">主机 A</text>
+    <rect class="member" width="288" height="52"/>
+    <rect class="vacant" x="288" width="480" height="52"/>
+    <path d="M288 0v52" class="seam"/>
+    <text x="144" y="34" class="cell white">V 的成员 · 6 MiB</text>
+    <text x="528" y="34" class="cell gray">池内空闲 10 MiB</text>
+  </g>
+  <g transform="translate(170 128)">
+    <text x="-24" y="34" class="row">主机 B</text>
+    <rect class="ordinary" width="480" height="52"/>
+    <rect class="member" x="480" width="288" height="52"/>
+    <path d="M480 0v52" class="seam"/>
+    <text x="240" y="34" class="cell gold">y 的普通副本 · 10 MiB</text>
+    <text x="624" y="34" class="cell white">V 的成员 · 6 MiB</text>
+  </g>
+  <g transform="translate(170 188)">
+    <text x="-24" y="34" class="row">主机 C</text>
+    <rect class="member" width="288" height="52"/>
+    <rect class="vacant" x="288" width="480" height="52"/>
+    <path d="M288 0v52" class="seam"/>
+    <text x="144" y="34" class="cell white">V 的成员 · 6 MiB</text>
+    <text x="528" y="34" class="cell gray">池内空闲 10 MiB</text>
+  </g>
+  <path d="M32 270H1048" stroke="#d0dde6" stroke-width="2"/>
+  <text x="32" y="313" class="title">卷 V 内的逻辑空间</text>
+  <text x="1034" y="312" class="cap">3 个成员 × 6 MiB = 18 MiB</text>
+  <g transform="translate(170 337)">
+    <text x="-24" y="34" class="row">淘汰前</text>
+    <rect class="striped" width="480" height="52"/>
+    <rect class="logical" x="480" width="384" height="52"/>
+    <path d="M480 0v52" class="seam"/>
+    <text x="240" y="34" class="cell white">w 的条带化副本 · 10 MiB</text>
+    <text x="672" y="34" class="cell green">V 内空闲 8 MiB</text>
+  </g>
+  <g transform="translate(170 397)">
+    <text x="-24" y="34" class="row">淘汰后</text>
+    <rect class="logical" width="864" height="52"/>
+    <text x="432" y="34" class="cell green">V 内空闲 18 MiB</text>
+  </g>
+  <rect x="32" y="474" width="1016" height="54" rx="8" fill="#f1f6f9"/>
+  <text x="540" y="508" class="cell">淘汰 w 后，V 内腾出 10 MiB。主机 B 上属于这个池的空闲空间仍为 0 MiB。</text>
+<style>text,tspan{font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif!important}.text-bold{font-weight:700}</style></svg>

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 552" width="1080" height="552" role="img" aria-labelledby="title desc">
+  <title id="title">One partition pool and one VSegment before and after eviction</title>
+  <desc id="desc">Each host contributes 16 MiB. A and C each have 10 MiB unassigned, B holds the 10 MiB ordinary replica y, and volume V reserves 6 MiB on every host. V holds a 10 MiB striped replica w. Safely evicting w leaves V empty, with its three members still reserved.</desc>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; fill: #17354d; font-size: 20px; }
+    .title { font-size: 25px; font-weight: 700; }
+    .row { font-weight: 600; text-anchor: end; }
+    .cap { font-size: 18px; font-weight: 500; fill: #475f71; text-anchor: end; }
+    .member { fill: #097964; }
+    .ordinary { fill: #ffe3b4; }
+    .vacant { fill: #eaf0f5; }
+    .logical { fill: #d9f2eb; }
+    .striped { fill: #235f9b; }
+    .cell { text-anchor: middle; font-weight: 600; }
+    .white { fill: #fff; }
+    .gold { fill: #723f07; }
+    .gray { fill: #425d71; }
+    .green { fill: #075f50; }
+    .seam { stroke: white; stroke-width: 3; }
+  </style>
+  <!-- 48 units = 1 MiB in both panels. The bars show ranges, not stripes. -->
+  <rect x="1" y="1" width="1078" height="550" rx="16" fill="#fff" stroke="#c7d4df" stroke-width="2"/>
+  <text x="32" y="45" class="title">Physical space in PT 8192</text>
+  <text x="1034" y="44" class="cap">16 MiB per host · unchanged after eviction</text>
+  <g transform="translate(170 68)">
+    <text x="-24" y="34" class="row">Host A</text>
+    <rect class="member" width="288" height="52"/>
+    <rect class="vacant" x="288" width="480" height="52"/>
+    <path d="M288 0v52" class="seam"/>
+    <text x="144" y="34" class="cell white">V member · 6 MiB</text>
+    <text x="528" y="34" class="cell gray">10 MiB free in the pool</text>
+  </g>
+  <g transform="translate(170 128)">
+    <text x="-24" y="34" class="row">Host B</text>
+    <rect class="ordinary" width="480" height="52"/>
+    <rect class="member" x="480" width="288" height="52"/>
+    <path d="M480 0v52" class="seam"/>
+    <text x="240" y="34" class="cell gold">Ordinary replica y · 10 MiB</text>
+    <text x="624" y="34" class="cell white">V member · 6 MiB</text>
+  </g>
+  <g transform="translate(170 188)">
+    <text x="-24" y="34" class="row">Host C</text>
+    <rect class="member" width="288" height="52"/>
+    <rect class="vacant" x="288" width="480" height="52"/>
+    <path d="M288 0v52" class="seam"/>
+    <text x="144" y="34" class="cell white">V member · 6 MiB</text>
+    <text x="528" y="34" class="cell gray">10 MiB free in the pool</text>
+  </g>
+  <path d="M32 270H1048" stroke="#d0dde6" stroke-width="2"/>
+  <text x="32" y="313" class="title">Logical space inside V</text>
+  <text x="1034" y="312" class="cap">3 members × 6 MiB = 18 MiB</text>
+  <g transform="translate(170 337)">
+    <text x="-24" y="34" class="row">Before</text>
+    <rect class="striped" width="480" height="52"/>
+    <rect class="logical" x="480" width="384" height="52"/>
+    <path d="M480 0v52" class="seam"/>
+    <text x="240" y="34" class="cell white">Striped replica w · 10 MiB</text>
+    <text x="672" y="34" class="cell green">8 MiB free in V</text>
+  </g>
+  <g transform="translate(170 397)">
+    <text x="-24" y="34" class="row">After</text>
+    <rect class="logical" width="864" height="52"/>
+    <text x="432" y="34" class="cell green">18 MiB free in V</text>
+  </g>
+  <rect x="32" y="474" width="1016" height="54" rx="8" fill="#f1f6f9"/>
+  <text x="540" y="508" class="cell">Evicting w frees 10 MiB inside V. Host B still has 0 MiB free in this pool.</text>
+</svg>
