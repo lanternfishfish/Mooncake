@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="548" viewBox="0 0 1200 548" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="548" viewBox="0 0 1200 548" role="img" aria-labelledby="title">
   <title id="title">同一批物理段在不同配额策略下的归属</title>
 
   <style>
-    text{font:600 20px "Segoe UI",Arial,sans-serif;text-anchor:middle;fill:#17354d}
+    text{font-family:"Segoe UI",Arial,sans-serif;font-weight:600;font-size:20px;text-anchor:middle;fill:#17354d}
     .title{font-size:25px;font-weight:700;fill:#142e45}
     .sub{font-size:18px;font-weight:500;fill:#435f72}
     .foot{font-size:18px;fill:#445f72}
@@ -10,6 +10,7 @@
     .P{fill:#c7eee3;stroke:#348c74;stroke-width:1.3}
     .Q{fill:#e0ebfa;stroke:#7596ba;stroke-width:1.3}
     .member{fill:#ffda91;stroke:#c98b2f;stroke-width:1.3}
+    .pt,.qt{font-size:20px;font-weight:600}
     .pt{fill:#075d4b}.qt{fill:#285482}
     .gold{font-size:17px;font-weight:700;fill:#61390a}
     .num{fill:#076653;font-weight:700;font-size:21px}

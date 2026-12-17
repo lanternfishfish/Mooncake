@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 888" width="1440" height="888" role="img" aria-labelledby="title desc" font-family="Segoe UI, Arial, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title id="title">Single Master  ·  Ordinary replica</title>
+<desc id="desc">A single Master selects the default pool, which owns all three psegments. One ordinary replica of y occupies a contiguous 10 MiB range on B.</desc>
+<rect x="0" y="0" width="1440" height="888" rx="0" fill="#FFFFFF" stroke="none" stroke-width="0" />
+<g id="heading">
+<text x="36" y="57" text-anchor="start" font-size="36" font-weight="700" fill="#132C44" >Single Master  ·  Ordinary replica</text>
+<rect x="987" y="34" width="23" height="23" rx="5" fill="#D5F3E9" stroke="#108671" stroke-width="2" />
+<text x="1022" y="54" text-anchor="start" font-size="21" font-weight="700" fill="#006B57" >Selected pool</text>
+<rect x="1190" y="34" width="23" height="23" rx="5" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />
+<text x="1225" y="54" text-anchor="start" font-size="21" font-weight="700" fill="#714003" >Replica of y</text>
+<line x1="36" y1="85" x2="1404" y2="85" stroke="#D0DBE4" stroke-width="1.5" />
+</g>
+<g id="request">
+<rect x="36" y="114" width="358" height="90" rx="12" fill="#FFFFFF" stroke="#254864" stroke-width="2" />
+<text x="215" y="150" text-anchor="middle" font-size="25" font-weight="700" fill="#132C44" >Store Client</text>
+<text x="215" y="182" text-anchor="middle" font-size="22" font-weight="400" fill="#445B70" >Put(tenant, y)</text>
+<line x1="395" y1="158" x2="530" y2="158" stroke="#254864" stroke-width="2.6" />
+<polygon points="540,158 527,151 527,165" fill="#254864"/>
+<text x="467.5" y="146" text-anchor="middle" font-size="19" font-weight="700" fill="#254864" >Metadata RPC</text>
+<rect x="542" y="114" width="356" height="90" rx="12" fill="#F4F7FA" stroke="#254864" stroke-width="2.5" />
+<text x="720" y="151" text-anchor="middle" font-size="27" font-weight="700" fill="#132C44" >Master</text>
+<text x="720" y="183" text-anchor="middle" font-size="20" font-weight="400" fill="#445B70" >Handles metadata for all keys</text>
+<line x1="1026" y1="122" x2="1026" y2="196" stroke="#D0DBE4" stroke-width="3" />
+<text x="1052" y="150" text-anchor="start" font-size="21" font-weight="400" fill="#445B70" >The client contacts the Master</text>
+<text x="1052" y="182" text-anchor="start" font-size="21" font-weight="400" fill="#445B70" >without a partition lookup.</text>
+<line x1="720" y1="205" x2="720" y2="257" stroke="#108671" stroke-width="3.4" />
+<polygon points="720,266 711,251.6 729,251.6" fill="#108671"/>
+<text x="741" y="242" text-anchor="start" font-size="20" font-weight="700" fill="#006B57" >Select the default pool</text>
+</g>
+<g id="pool-default">
+<rect x="36" y="268" width="1368" height="482" rx="16" fill="#EFF9F5" stroke="#108671" stroke-width="3" />
+<text x="60" y="313" text-anchor="start" font-size="27" font-weight="700" fill="#006B57" >Default pool</text>
+<text x="1380" y="312" text-anchor="end" font-size="20" font-weight="400" fill="#006B57" >Three whole psegments</text>
+<line x1="60" y1="337" x2="1380" y2="337" stroke="#9BC9BB" stroke-width="1.6" />
+<text x="78" y="388" text-anchor="start" font-size="22" font-weight="700" fill="#132C44" >Pool resources</text>
+<text x="860.5" y="388" text-anchor="middle" font-size="22" font-weight="700" fill="#132C44" >Allocation within each psegment (schematic)</text>
+<g id="pool-default-psegment-1">
+<rect x="58" y="416" width="1324" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="76" y="453" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 1</text>
+<text x="76" y="484" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >Host A · whole segment</text>
+<line x1="336" y1="431" x2="336" y2="492" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="357" y="431" width="1007" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4" data-unused="true"/>
+<text x="860.5" y="469" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" >Free</text>
+</g>
+<g id="pool-default-psegment-2">
+<rect x="58" y="522" width="1324" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="76" y="559" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 2</text>
+<text x="76" y="590" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >Host B · whole segment</text>
+<line x1="336" y1="537" x2="336" y2="598" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="357" y="537" width="350" height="61" rx="8" fill="#FFCF73" stroke="#BA690C" stroke-width="2" data-key="y" data-mib="10"/>
+<text x="532" y="576" text-anchor="middle" font-size="24" font-weight="700" fill="#714003" >Replica of y · 10 MiB</text>
+<rect x="715" y="537" width="649" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4" data-unused="true"/>
+<text x="1039.5" y="575" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" >Free</text>
+</g>
+<g id="pool-default-psegment-3">
+<rect x="58" y="628" width="1324" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="76" y="665" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 3</text>
+<text x="76" y="696" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >Host C · whole segment</text>
+<line x1="336" y1="643" x2="336" y2="704" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="357" y="643" width="1007" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4" data-unused="true"/>
+<text x="860.5" y="681" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" >Free</text>
+</g>
+</g>
+<g id="reading-notes">
+<text x="36" y="805" text-anchor="start" font-size="23" font-weight="700" fill="#006B57" >Pool</text>
+<text x="200" y="805" text-anchor="start" font-size="22" font-weight="400" fill="#132C44" >The default pool contains all three psegments. The Master can allocate directly from it before any volume exists.</text>
+<text x="36" y="851" text-anchor="start" font-size="23" font-weight="700" fill="#714003" >Replica</text>
+<text x="200" y="851" text-anchor="start" font-size="22" font-weight="400" fill="#132C44" >The Master reserves one 10 MiB range in psegment 2 on B. This write takes no space on A or C.</text>
+</g>
+</svg>

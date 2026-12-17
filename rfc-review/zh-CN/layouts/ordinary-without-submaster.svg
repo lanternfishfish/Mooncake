@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 888" width="1440" height="888" role="img" aria-labelledby="title desc" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title id="title">无 SubMaster｜未启用 VSegment</title>
+<desc id="desc">单个 Master 处理所有键的元数据。主机 A、B、C 分别注册一个物理段，三个完整的物理段组成默认池。键 y 的一个 10 MiB 普通副本只占用选中池在主机 B 的 psegment 2 上的一段连续空间。其余空间空闲。</desc>
+<rect x="0" y="0" width="1440" height="888" rx="0" fill="#FFFFFF" stroke="none" stroke-width="0" />
+<g id="heading">
+<text x="36" y="57" text-anchor="start" font-size="36" font-weight="700" fill="#132C44" >无 SubMaster｜未启用 VSegment</text>
+<rect x="987" y="34" width="23" height="23" rx="5" fill="#D5F3E9" stroke="#108671" stroke-width="2" />
+<text x="1022" y="54" text-anchor="start" font-size="21" font-weight="700" fill="#006B57" >选中的资源池</text>
+<rect x="1190" y="34" width="23" height="23" rx="5" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />
+<text x="1225" y="54" text-anchor="start" font-size="21" font-weight="700" fill="#714003" >键 y 的普通副本</text>
+<line x1="36" y1="85" x2="1404" y2="85" stroke="#D0DBE4" stroke-width="1.5" />
+</g>
+<g id="request">
+<rect x="36" y="114" width="358" height="90" rx="12" fill="#FFFFFF" stroke="#254864" stroke-width="2" />
+<text x="215" y="150" text-anchor="middle" font-size="25" font-weight="700" fill="#132C44" >Store Client</text>
+<text x="215" y="182" text-anchor="middle" font-size="22" font-weight="400" fill="#445B70" >Put(tenant, y)</text>
+<line x1="395" y1="158" x2="530" y2="158" stroke="#254864" stroke-width="2.6" />
+<polygon points="540,158 527,151 527,165" fill="#254864"/>
+<text x="467.5" y="146" text-anchor="middle" font-size="20" font-weight="700" fill="#254864" >元数据请求</text>
+<rect x="542" y="114" width="356" height="90" rx="12" fill="#F4F7FA" stroke="#254864" stroke-width="2.5" />
+<text x="720" y="151" text-anchor="middle" font-size="27" font-weight="700" fill="#132C44" >Master</text>
+<text x="720" y="183" text-anchor="middle" font-size="20" font-weight="400" fill="#445B70" >处理所有键的元数据</text>
+<line x1="1026" y1="122" x2="1026" y2="196" stroke="#D0DBE4" stroke-width="3" />
+<text x="1052" y="150" text-anchor="start" font-size="21" font-weight="400" fill="#445B70" >客户端直接联系 Master，</text>
+<text x="1052" y="182" text-anchor="start" font-size="21" font-weight="400" fill="#445B70" >无需先确定键所属的分区。</text>
+<line x1="720" y1="205" x2="720" y2="257" stroke="#108671" stroke-width="3.4" />
+<polygon points="720,266 711,251.6 729,251.6" fill="#108671"/>
+<text x="741" y="242" text-anchor="start" font-size="20" font-weight="700" fill="#006B57" >选用默认池</text>
+</g>
+<g id="pool-default">
+<rect x="36" y="268" width="1368" height="482" rx="16" fill="#EFF9F5" stroke="#108671" stroke-width="3" />
+<text x="60" y="313" text-anchor="start" font-size="27" font-weight="700" fill="#006B57" >默认资源池（Default Pool）</text>
+<text x="1380" y="312" text-anchor="end" font-size="20" font-weight="400" fill="#006B57" >包含 3 个完整的物理段</text>
+<line x1="60" y1="337" x2="1380" y2="337" stroke="#9BC9BB" stroke-width="1.6" />
+<text x="78" y="388" text-anchor="start" font-size="22" font-weight="700" fill="#132C44" >池内的物理段</text>
+<text x="860.5" y="388" text-anchor="middle" font-size="22" font-weight="700" fill="#132C44" >物理段内的空间分配（示意）</text>
+<g id="pool-default-psegment-1">
+<rect x="58" y="416" width="1324" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="76" y="453" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 1</text>
+<text x="76" y="484" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >主机 A · 整段</text>
+<line x1="336" y1="431" x2="336" y2="492" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="357" y="431" width="1007" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4" data-unused="true"/>
+<text x="860.5" y="469" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" >空闲</text>
+</g>
+<g id="pool-default-psegment-2">
+<rect x="58" y="522" width="1324" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="76" y="559" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 2</text>
+<text x="76" y="590" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >主机 B · 整段</text>
+<line x1="336" y1="537" x2="336" y2="598" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="357" y="537" width="350" height="61" rx="8" fill="#FFCF73" stroke="#BA690C" stroke-width="2" data-key="y" data-mib="10"/>
+<text x="532" y="576" text-anchor="middle" font-size="24" font-weight="700" fill="#714003" >y 的普通副本 · 10 MiB</text>
+<rect x="715" y="537" width="649" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4" data-unused="true"/>
+<text x="1039.5" y="575" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" >空闲</text>
+</g>
+<g id="pool-default-psegment-3">
+<rect x="58" y="628" width="1324" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="76" y="665" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 3</text>
+<text x="76" y="696" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >主机 C · 整段</text>
+<line x1="336" y1="643" x2="336" y2="704" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="357" y="643" width="1007" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4" data-unused="true"/>
+<text x="860.5" y="681" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" >空闲</text>
+</g>
+</g>
+<g id="reading-notes">
+<text x="36" y="805" text-anchor="start" font-size="23" font-weight="700" fill="#006B57" >资源池</text>
+<text x="200" y="805" text-anchor="start" font-size="22" font-weight="400" fill="#132C44" >默认池包含三个完整的 psegment。无需先创建 VSegment，Master 就能直接从池中分配空间。</text>
+<text x="36" y="851" text-anchor="start" font-size="23" font-weight="700" fill="#714003" >普通副本</text>
+<text x="200" y="851" text-anchor="start" font-size="22" font-weight="400" fill="#132C44" >Master 在主机 B 的 psegment 2 上为 y 分配连续的 10 MiB。此次写入不占用 A 和 C 上的空间。</text>
+</g>
+</svg>

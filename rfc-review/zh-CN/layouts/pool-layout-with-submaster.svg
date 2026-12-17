@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 888" width="1440" height="888" role="img" aria-labelledby="title desc" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title id="title">有 SubMaster｜每个 KV 分区有独立的资源池</title>
+<desc id="desc">键 w 哈希到 PT 512，由 SubMaster M1 处理。示例使用静态均分配额，每个物理段中有互不重叠的区间分别属于 PT 511 和 PT 512。PT 511 的池中有 VSegment 0，PT 512 的池中有 VSegment 1 和 2。键 w 写入 VSegment 1。按行看物理空间，按列看卷。三个金色成员 m0、m1、m2 分别来自同一个池在主机 A、B、C 上的物理区间。</desc>
+<rect x="0" y="0" width="1440" height="888" rx="0" fill="#FFFFFF" stroke="none" stroke-width="0" />
+<g id="heading">
+<text x="36" y="57" text-anchor="start" font-size="36" font-weight="700" fill="#132C44" >有 SubMaster｜每个 KV 分区有独立的资源池</text>
+<rect x="987" y="34" width="23" height="23" rx="5" fill="#D5F3E9" stroke="#108671" stroke-width="2" />
+<text x="1022" y="54" text-anchor="start" font-size="21" font-weight="700" fill="#006B57" >选中的资源池</text>
+<rect x="1190" y="34" width="23" height="23" rx="5" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />
+<text x="1225" y="54" text-anchor="start" font-size="21" font-weight="700" fill="#714003" >键 w 使用的卷</text>
+<line x1="36" y1="85" x2="1404" y2="85" stroke="#D0DBE4" stroke-width="1.5" />
+</g>
+<g id="request">
+<rect x="36" y="114" width="358" height="90" rx="12" fill="#FFFFFF" stroke="#254864" stroke-width="2" />
+<text x="215" y="150" text-anchor="middle" font-size="25" font-weight="700" fill="#132C44" >Store Client</text>
+<text x="215" y="182" text-anchor="middle" font-size="22" font-weight="400" fill="#445B70" >Put(tenant, w)</text>
+<line x1="395" y1="158" x2="600" y2="158" stroke="#254864" stroke-width="2.6" />
+<polygon points="610,158 597,151 597,165" fill="#254864"/>
+<text x="502.5" y="146" text-anchor="middle" font-size="20" font-weight="700" fill="#254864" >分区哈希</text>
+<rect x="612" y="114" width="356" height="90" rx="12" fill="#EFF9F5" stroke="#108671" stroke-width="2.5" />
+<text x="790" y="151" text-anchor="middle" font-size="27" font-weight="700" fill="#006B57" >PT 512</text>
+<text x="790" y="183" text-anchor="middle" font-size="20" font-weight="400" fill="#445B70" >键 w 所属的 KV 分区</text>
+<line x1="970" y1="158" x2="1100" y2="158" stroke="#254864" stroke-width="2.6" />
+<polygon points="1110,158 1097,151 1097,165" fill="#254864"/>
+<text x="1040" y="146" text-anchor="middle" font-size="20" font-weight="700" fill="#254864" >按分组路由</text>
+<rect x="1112" y="114" width="292" height="90" rx="12" fill="#FFFFFF" stroke="#254864" stroke-width="2" />
+<text x="1258" y="150" text-anchor="middle" font-size="25" font-weight="700" fill="#132C44" >SubMaster M1</text>
+<text x="1258" y="182" text-anchor="middle" font-size="19" font-weight="400" fill="#445B70" >同时负责 PT 511 和 512</text>
+<line x1="790" y1="205" x2="790" y2="257" stroke="#108671" stroke-width="3.4" />
+<polygon points="790,266 781,251.6 799,251.6" fill="#108671"/>
+<text x="811" y="242" text-anchor="start" font-size="20" font-weight="700" fill="#006B57" >按分区选池</text>
+</g>
+<line x1="704" y1="461" x2="736" y2="461" stroke="#8498A5" stroke-width="2.2" stroke-dasharray="4 4"/>
+<line x1="704" y1="567" x2="736" y2="567" stroke="#8498A5" stroke-width="2.2" stroke-dasharray="4 4"/>
+<line x1="704" y1="673" x2="736" y2="673" stroke="#8498A5" stroke-width="2.2" stroke-dasharray="4 4"/>
+<g id="pool-511">
+<rect x="36" y="268" width="668" height="482" rx="16" fill="#F1F6FD" stroke="#7199C5" stroke-width="2.5" />
+<text x="60" y="313" text-anchor="start" font-size="27" font-weight="700" fill="#36598A" >PT 511 的资源池</text>
+<text x="680" y="312" text-anchor="end" font-size="20" font-weight="400" fill="#36598A" >每个物理段各划入一个区间</text>
+<line x1="60" y1="337" x2="680" y2="337" stroke="#ABC1DE" stroke-width="1.6" />
+<text x="78" y="388" text-anchor="start" font-size="22" font-weight="700" fill="#132C44" >池内的物理区间</text>
+<g id="pool-511-psegment-1">
+<rect x="58" y="416" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#ABC1DE" stroke-width="1.7" />
+<text x="76" y="453" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 1</text>
+<text x="76" y="484" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >主机 A · 部分区间</text>
+<line x1="270" y1="431" x2="270" y2="492" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="295" y="431" width="168.5" height="61" rx="8" fill="#DAE8F9" stroke="#ABC1DE" stroke-width="1.6" />
+<text x="379.25" y="470" text-anchor="middle" font-size="25" font-weight="700" fill="#36598A" data-vsegment="0" data-member="0">m0</text>
+<rect x="495.5" y="431" width="168.5" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="579.75" y="470" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" data-unused="true">空闲</text>
+</g>
+<g id="pool-511-psegment-2">
+<rect x="58" y="522" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#ABC1DE" stroke-width="1.7" />
+<text x="76" y="559" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 2</text>
+<text x="76" y="590" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >主机 B · 部分区间</text>
+<line x1="270" y1="537" x2="270" y2="598" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="295" y="537" width="168.5" height="61" rx="8" fill="#DAE8F9" stroke="#ABC1DE" stroke-width="1.6" />
+<text x="379.25" y="576" text-anchor="middle" font-size="25" font-weight="700" fill="#36598A" data-vsegment="0" data-member="1">m1</text>
+<rect x="495.5" y="537" width="168.5" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="579.75" y="576" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" data-unused="true">空闲</text>
+</g>
+<g id="pool-511-psegment-3">
+<rect x="58" y="628" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#ABC1DE" stroke-width="1.7" />
+<text x="76" y="665" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 3</text>
+<text x="76" y="696" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >主机 C · 部分区间</text>
+<line x1="270" y1="643" x2="270" y2="704" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="295" y="643" width="168.5" height="61" rx="8" fill="#DAE8F9" stroke="#ABC1DE" stroke-width="1.6" />
+<text x="379.25" y="682" text-anchor="middle" font-size="25" font-weight="700" fill="#36598A" data-vsegment="0" data-member="2">m2</text>
+<rect x="495.5" y="643" width="168.5" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="579.75" y="682" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" data-unused="true">空闲</text>
+</g>
+<rect x="285" y="354" width="188.5" height="50" rx="11" fill="#DAE8F9" stroke="none" stroke-width="0" />
+<rect x="285" y="354" width="188.5" height="375" rx="12" fill="none" stroke="#ABC1DE" stroke-width="1.7" />
+<text x="379.25" y="388" text-anchor="middle" font-size="21" font-weight="700" fill="#36598A" >VSegment 0</text>
+<text x="579.75" y="388" text-anchor="middle" font-size="21" font-weight="700" fill="#445B70" >未分配空间</text>
+</g>
+<g id="pool-512">
+<rect x="736" y="268" width="668" height="482" rx="16" fill="#EFF9F5" stroke="#108671" stroke-width="3" />
+<text x="760" y="313" text-anchor="start" font-size="27" font-weight="700" fill="#006B57" >PT 512 的资源池</text>
+<text x="1380" y="312" text-anchor="end" font-size="20" font-weight="400" fill="#006B57" >每个物理段各划入一个区间</text>
+<line x1="760" y1="337" x2="1380" y2="337" stroke="#9BC9BB" stroke-width="1.6" />
+<text x="778" y="388" text-anchor="start" font-size="22" font-weight="700" fill="#132C44" >池内的物理区间</text>
+<g id="pool-512-psegment-1">
+<rect x="758" y="416" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="776" y="453" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 1</text>
+<text x="776" y="484" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >主机 A · 部分区间</text>
+<line x1="970" y1="431" x2="970" y2="492" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="995" y="431" width="168.5" height="61" rx="8" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />
+<text x="1079.25" y="470" text-anchor="middle" font-size="25" font-weight="700" fill="#714003" data-vsegment="1" data-member="0">m0</text>
+<rect x="1195.5" y="431" width="168.5" height="61" rx="8" fill="#D5F3E9" stroke="#9BC9BB" stroke-width="1.6" />
+<text x="1279.75" y="470" text-anchor="middle" font-size="25" font-weight="700" fill="#006B57" data-vsegment="2" data-member="0">m0</text>
+</g>
+<g id="pool-512-psegment-2">
+<rect x="758" y="522" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="776" y="559" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 2</text>
+<text x="776" y="590" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >主机 B · 部分区间</text>
+<line x1="970" y1="537" x2="970" y2="598" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="995" y="537" width="168.5" height="61" rx="8" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />
+<text x="1079.25" y="576" text-anchor="middle" font-size="25" font-weight="700" fill="#714003" data-vsegment="1" data-member="1">m1</text>
+<rect x="1195.5" y="537" width="168.5" height="61" rx="8" fill="#D5F3E9" stroke="#9BC9BB" stroke-width="1.6" />
+<text x="1279.75" y="576" text-anchor="middle" font-size="25" font-weight="700" fill="#006B57" data-vsegment="2" data-member="1">m1</text>
+</g>
+<g id="pool-512-psegment-3">
+<rect x="758" y="628" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="776" y="665" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 3</text>
+<text x="776" y="696" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >主机 C · 部分区间</text>
+<line x1="970" y1="643" x2="970" y2="704" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="995" y="643" width="168.5" height="61" rx="8" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />
+<text x="1079.25" y="682" text-anchor="middle" font-size="25" font-weight="700" fill="#714003" data-vsegment="1" data-member="2">m2</text>
+<rect x="1195.5" y="643" width="168.5" height="61" rx="8" fill="#D5F3E9" stroke="#9BC9BB" stroke-width="1.6" />
+<text x="1279.75" y="682" text-anchor="middle" font-size="25" font-weight="700" fill="#006B57" data-vsegment="2" data-member="2">m2</text>
+</g>
+<rect x="985" y="354" width="188.5" height="50" rx="11" fill="#FFF6DC" stroke="none" stroke-width="0" />
+<rect x="985" y="354" width="188.5" height="375" rx="12" fill="none" stroke="#BA690C" stroke-width="2.8" />
+<text x="1079.25" y="388" text-anchor="middle" font-size="21" font-weight="700" fill="#714003" >VSegment 1</text>
+<rect x="1185.5" y="354" width="188.5" height="50" rx="11" fill="#D5F3E9" stroke="none" stroke-width="0" />
+<rect x="1185.5" y="354" width="188.5" height="375" rx="12" fill="none" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="1279.75" y="388" text-anchor="middle" font-size="21" font-weight="700" fill="#006B57" >VSegment 2</text>
+</g>
+<g id="reading-notes">
+<text x="36" y="805" text-anchor="start" font-size="23" font-weight="700" fill="#006B57" >横看物理段</text>
+<text x="205" y="805" text-anchor="start" font-size="22" font-weight="400" fill="#132C44" >静态配额将每个 psegment 均分给 1024 个分区。图中仅展示 PT 511 和 PT 512 的区间，二者互不重叠。</text>
+<text x="36" y="851" text-anchor="start" font-size="23" font-weight="700" fill="#714003" >竖看逻辑卷</text>
+<text x="205" y="851" text-anchor="start" font-size="22" font-weight="400" fill="#132C44" >键 w 写入 VSegment 1。金色的三个成员 m0、m1、m2 都来自同一个池，每台主机各提供一个连续区间。</text>
+</g>
+</svg>

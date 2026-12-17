@@ -8,9 +8,13 @@
 | 谁处理元数据请求，分组交接时如何保持分配状态 | [SubMaster RFC](RFC-SubMaster.zh-CN.md) | [SubMaster RFC](RFC-SubMaster.md) |
 | 一份副本如何利用多台主机的带宽 | [VSegment RFC](RFC-VSegment.zh-CN.md) | [VSegment RFC](RFC-VSegment.md) |
 
+## 阅读配图
+
+直接在 Markdown 中阅读即可。第 1 节把划分配额后和建卷后的图上下排列，第 2 节在同一张图中标出主节点交接前后的归属，第 3 节依次展开四种组合。评审时请保留 Markdown 文件与配图目录的相对位置。
+
 ## 离线评审
 
-下载 [SubMaster-and-VSegment.zh-CN.html](SubMaster-and-VSegment.zh-CN.html)，用浏览器打开即可阅读全部三份文档。这个文件已内嵌中英文正文及配图，可以逐段对照、放大图示，或切换建卷前后和主节点交接前后的视图。引用的外部资料需联网查看。
+[中英对照版](SubMaster-and-VSegment.zh-CN.html)内嵌三份文档及配图，支持逐段对照和放大查看。引用的外部资料需联网查看。
 
 单独评审时也可以只下载 [RFC-SubMaster.zh-CN.html](RFC-SubMaster.zh-CN.html) 或 [RFC-VSegment.zh-CN.html](RFC-VSegment.zh-CN.html)。
 

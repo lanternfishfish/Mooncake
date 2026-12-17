@@ -20,7 +20,7 @@
   </style>
   <!-- 48 units = 1 MiB in both panels. The bars show ranges, not stripes. -->
   <rect x="1" y="1" width="1078" height="550" rx="16" fill="#fff" stroke="#c7d4df" stroke-width="2"/>
-  <text x="32" y="45" class="title">PT 8192 的物理空间</text>
+  <text x="32" y="45" class="title">PT 512 的物理空间</text>
   <text x="1034" y="44" class="cap">每台主机 16 MiB · 淘汰前后保持不变</text>
   <g transform="translate(170 68)">
     <text x="-24" y="34" class="row">主机 A</text>

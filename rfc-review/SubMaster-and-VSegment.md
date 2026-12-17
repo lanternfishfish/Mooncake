@@ -4,13 +4,13 @@
 
 SubMaster distributes metadata requests across processes. VSegment lets one Put or Get use bandwidth from several hosts. **Resource pools let us combine these two features while keeping them independent.**
 
-**SubMaster determines who can update a key. Quota policy assigns whole physical segments or ranges within them to pools. VSegment takes all its members from one pool.**
+**SubMaster determines who can update a key. Quota policy defines how the control plane divides physical memory among pools. VSegment takes all its members from one pool.**
 
 ## How resource pools decouple SubMaster and VSegment
 
-Storage clients register physical memory segments (**psegments**) with the Store. The **quota policy** determines how to divide this memory among partitions. Each partition's **quota** specifies the physical ranges it can use. The Store makes those ranges available to ordinary replicas and VSegments through a **resource pool**.
+The Store provides storage capacity. The **control plane** organizes that capacity into **resource pools**. For each physical memory segment (**psegment**) registered by a storage client, the **quota policy** tells the control plane whether to assign the whole segment to one pool or divide it into disjoint ranges for several pools.
 
-With a single Master, one default pool can cover all eligible memory. With SubMasters, each KV partition has its own pool. In both cases, the Store selects a pool before placing a replica.
+With a single Master, the control plane can assign all eligible memory to one default pool. With SubMasters, it creates one pool per KV partition. Each partition's **quota** specifies which physical ranges belong to its pool.
 
 ### How the quota policy divides psegments
 
@@ -19,9 +19,13 @@ Suppose hosts A, B and C each register two equally sized psegments. We can give 
 - **Exclusive psegments.** Each psegment belongs entirely to one pool. On each host, P gets the first psegment and Q gets the second.
 - **Shared psegments.** Several pools receive separate ranges of the same psegment. The current VSegment design uses a static quota that splits every eligible psegment evenly among the partitions. In this example, P and Q each get half of every psegment.
 
-![The default pool gets all six psegments. With two pools, P gets three whole psegments or half of each of the six. In every case P can supply one member on each host.](modularity/resource-pool.svg)
+**After quota assignment**, each row shows one psegment. Green marks the ranges assigned to P and blue marks those assigned to Q. No space has been reserved for a VSegment yet.
 
-*Each row is a registered psegment. Green identifies the selected pool P and blue identifies Q. Gold marks the three members of a VSegment created later within P.*
+![The default pool contains all six psegments. With two pools, P gets three whole psegments or half of each of the six.](modularity/quota-plan.svg)
+
+**After volume creation**, the gold ranges on A0, B0 and C0 are members `m0`, `m1` and `m2`. All three still belong to P. The pool boundaries stay fixed.
+
+![A VSegment uses one extent on each host. All three extents lie within pool P under every quota policy shown.](modularity/resource-pool.svg)
 
 Both policies can be **static**. The assignment stays fixed while use of the pool changes. Exclusive allocation keeps larger ranges together. Sharing lets several pools use a host even when it registers only one psegment. In either case, a given byte belongs to at most one pool.
 
@@ -29,24 +33,24 @@ Both policies can be **static**. The assignment stays fixed while use of the poo
 
 **A VSegment belongs to a partition through its pool.** In all three cases, VSegment takes one member from P on each host. It needs no knowledge of how P was formed or which SubMaster serves the partition.
 
-A pool can serve ordinary replicas with no volumes at all. The Store can add VSegments to the pool as demand grows.
+An ordinary replica can occupy a contiguous range in the pool before any VSegment exists. As demand grows, the control plane can create VSegments from the remaining space in that pool.
 
 ## Two decisions for the same key
 
-For the rest of this note, use the SubMaster RFC's example. KV partition (PT) 8192 receives one contiguous 16 MiB range on each host. Keys `y` and `w` both hash to PT 8192. The client uses the partition's group to find the current primary. The primary uses the partition itself to select a pool.
+The SubMaster RFC uses 1,024 KV partitions (PT 0–1023). In this example, each host contributes a 16 GiB psegment. An even split gives PT 512 one contiguous 16 MiB range on each host. Keys `y` and `w` both hash to PT 512. The client uses the partition's group to find the current primary. The primary uses the partition itself to select a pool.
 
 ```mermaid
 flowchart TB
-    PT["PT 8192 · keys y and w"] -->|"belongs to"| G["Group 1"]
+    PT["PT 512 · keys y and w"] -->|"belongs to"| G["Group 1"]
     G -->|"served by"| M["M1, later M3"]
-    PT -->|"selects"| P["Pool for PT 8192"]
+    PT -->|"selects"| P["Pool for PT 512"]
     M -.->|"may allocate from"| P
     P -->|"one physical range"| Y["Ordinary replica of y"]
     P -->|"three member extents"| V["VSegment V"]
     V -->|"one logical range"| W["Striped replica of w"]
 ```
 
-When group 1 moves from M1 to M3, the right to allocate from pool 8192 changes hands. The pool and its volumes stay intact. Even if M1 also serves PT 8191, a volume in pool 8192 cannot borrow a member from pool 8191.
+When group 1 moves from M1 to M3, the right to allocate from pool 512 changes hands. The pool and its volumes stay intact. Even if M1 also serves PT 511, a volume in pool 512 cannot borrow a member from pool 511.
 
 ## What each feature adds
 
@@ -55,15 +59,33 @@ When group 1 moves from M1 to M3, the right to allocate from pool 8192 changes h
 | Single Master | Reserve a range in the default pool. | Build or reuse a VSegment in the default pool. No partition map is needed. |
 | SubMasters | Reserve a range in the key's partition pool. No volume is needed. | Build or reuse a VSegment in that same partition pool. |
 
-Read **down** a column. The Store changes how it finds the owner and selects the pool. The replica format and transfer logic stay the same. Read **across** a row. The layout changes, but the metadata request for a given key still goes to the same process.
+Read **down** a column to compare how the client finds the metadata owner and how that owner selects a pool. The replica format and transfer logic stay the same. Read **across** a row. The layout changes, but the metadata request for a given key still goes to the same process.
+
+Each host registers one psegment in these four independent examples. Follow the green outline to see which physical ranges belong to the selected pool. In the first two diagrams, gold marks the single range on B reserved for the ordinary replica of `y`. In the last two, it marks the three members of the volume used by `w`. A pool can still serve ordinary replicas when VSegment is enabled.
+
+### Single Master · VSegment off
+
+![The Master reserves 10 MiB on B in the default pool for y. A and C remain free.](modularity/layouts/ordinary-without-submaster.svg)
+
+### SubMasters · VSegment off
+
+![M1 reserves 10 MiB on B from the pool for PT 512. The pool for PT 511 keeps all its space.](modularity/layouts/ordinary-with-submaster.svg)
+
+### Single Master · VSegment on
+
+![VSegment 1 uses three extents in the default pool, one on each of A, B and C.](modularity/layouts/pool-layout-without-submaster.svg)
+
+### SubMasters · VSegment on
+
+![M1 serves two partitions. All three members of VSegment 1 come from the pool for PT 512.](modularity/layouts/pool-layout-with-submaster.svg)
 
 ## One pool, two kinds of free space
 
-M1 places a 10 MiB ordinary replica of `y` on B. The pool for PT 8192 now has 16, 6 and 16 MiB free on A, B and C respectively.
+Now place both replicas in the same pool, starting with the ordinary replica of `y`. M1 reserves 10 MiB on B. The pool for PT 512 now has 16, 6 and 16 MiB free on A, B and C respectively.
 
-The 64 MiB members in the VSegment RFC's single-Master example would not fit here. For this pool, choose **6 MiB per member** and keep the same 2 MiB stripe size. When a striped write arrives for `w`, the Store builds V from three members and reserves the first 10 MiB of its 18 MiB logical space.
+The 64 MiB members in the VSegment RFC's single-Master example would not fit here. For this pool, choose **6 MiB per member** and keep the same 2 MiB stripe size. When a striped write arrives for `w`, M1 takes three extents from the same pool to build V and reserves the first 10 MiB of its 18 MiB logical space.
 
-![PT 8192 keeps 10 MiB free on A and C and none on B. Removing w restores all 18 MiB inside V while the three 6 MiB members remain reserved.](modularity/pool-and-volume.svg)
+![PT 512 keeps 10 MiB free on A and C and none on B. Removing w restores all 18 MiB inside V while the three 6 MiB members remain reserved.](modularity/pool-and-volume.svg)
 
 *The upper bars show physical reservations. The lower bars show two moments in the life of the same volume. They describe the same memory at different levels.*
 

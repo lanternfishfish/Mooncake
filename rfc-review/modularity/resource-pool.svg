@@ -2,7 +2,7 @@
   <title id="title">How quota policies assign the same six psegments to pools</title>
   <desc id="desc">Two equal psegments on each of three hosts. P gets all six under the default plan, three whole psegments under exclusive allocation or six half-psegments under sharing. A volume takes one member each from A0, B0 and C0, all in P.</desc>
   <style>
-    text{font:600 20px "Segoe UI",Arial,sans-serif;text-anchor:middle;fill:#17354d}
+    text{font-family:"Segoe UI",Arial,sans-serif;font-weight:600;font-size:20px;text-anchor:middle;fill:#17354d}
     .title{font-size:25px;font-weight:700;fill:#142e45}
     .sub{font-size:18px;font-weight:500;fill:#435f72}
     .foot{font-size:18px;fill:#445f72}
@@ -10,6 +10,7 @@
     .P{fill:#c7eee3;stroke:#348c74;stroke-width:1.3}
     .Q{fill:#e0ebfa;stroke:#7596ba;stroke-width:1.3}
     .member{fill:#ffda91;stroke:#c98b2f;stroke-width:1.3}
+    .pt,.qt{font-size:20px;font-weight:600}
     .pt{fill:#075d4b}.qt{fill:#285482}
     .gold{font-size:17px;font-weight:700;fill:#61390a}
     .num{fill:#076653;font-weight:700;font-size:21px}

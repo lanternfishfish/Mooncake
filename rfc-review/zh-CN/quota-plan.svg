@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="548" viewBox="0 0 1200 548" role="img" aria-labelledby="title">
+  <title id="title">建卷前的资源池边界</title>
+
+  <style>
+    text{font-family:"Segoe UI",Arial,sans-serif;font-weight:600;font-size:20px;text-anchor:middle;fill:#17354d}
+    .title{font-size:25px;font-weight:700;fill:#142e45}
+    .sub{font-size:18px;font-weight:500;fill:#435f72}
+    .foot{font-size:18px;fill:#445f72}
+    .head{font-size:19px;fill:#2f5068}
+    .P{fill:#c7eee3;stroke:#348c74;stroke-width:1.3}
+    .Q{fill:#e0ebfa;stroke:#7596ba;stroke-width:1.3}
+    .member{fill:#ffda91;stroke:#c98b2f;stroke-width:1.3}
+    .pt,.qt{font-size:20px;font-weight:600}
+    .pt{fill:#075d4b}.qt{fill:#285482}
+    .gold{font-size:17px;font-weight:700;fill:#61390a}
+    .num{fill:#076653;font-weight:700;font-size:21px}
+    .note{font-size:18px;font-weight:600;fill:#27485e}
+  </style>
+  <rect x="1" y="1" width="1198" height="546" rx="14" fill="#fff" stroke="#c8d9e4" stroke-width="2"/>
+  <path d="M475 22V459M837 22V459M21 89H1179M21 216H1179M21 342H1179" stroke="#d2dfe8" fill="none" stroke-width="1.5"/>
+  <text x="67" y="55" class="head">物理段</text>
+  <text x="67" y="135" class="head">A0</text>
+  <text x="67" y="189" class="head">A1</text>
+  <text x="67" y="261" class="head">B0</text>
+  <text x="67" y="315" class="head">B1</text>
+  <text x="67" y="387" class="head">C0</text>
+  <text x="67" y="441" class="head">C1</text>
+  <text x="294" y="41" class="title">默认池</text><text x="294" y="70" class="sub">六个物理段全部划给 P</text>
+  <g id="col0-A0">
+    <rect x="134" y="106" width="320" height="42" class="P"/><text x="294" y="134" class="pt">P</text>
+  </g>
+  <g id="col0-A1">
+    <rect x="134" y="160" width="320" height="42" class="P"/><text x="294" y="188" class="pt">P</text>
+  </g>
+  <g id="col0-B0">
+    <rect x="134" y="232" width="320" height="42" class="P"/><text x="294" y="260" class="pt">P</text>
+  </g>
+  <g id="col0-B1">
+    <rect x="134" y="286" width="320" height="42" class="P"/><text x="294" y="314" class="pt">P</text>
+  </g>
+  <g id="col0-C0">
+    <rect x="134" y="358" width="320" height="42" class="P"/><text x="294" y="386" class="pt">P</text>
+  </g>
+  <g id="col0-C1">
+    <rect x="134" y="412" width="320" height="42" class="P"/><text x="294" y="440" class="pt">P</text>
+  </g>
+  <text x="656" y="41" class="title">整段独占</text><text x="656" y="70" class="sub">P 和 Q 各独占三个段</text>
+  <g id="col1-A0">
+    <rect x="496" y="106" width="320" height="42" class="P"/><text x="656" y="134" class="pt">P</text>
+  </g>
+  <g id="col1-A1">
+    <rect x="496" y="160" width="320" height="42" class="Q"/><text x="656" y="188" class="qt">Q</text>
+  </g>
+  <g id="col1-B0">
+    <rect x="496" y="232" width="320" height="42" class="P"/><text x="656" y="260" class="pt">P</text>
+  </g>
+  <g id="col1-B1">
+    <rect x="496" y="286" width="320" height="42" class="Q"/><text x="656" y="314" class="qt">Q</text>
+  </g>
+  <g id="col1-C0">
+    <rect x="496" y="358" width="320" height="42" class="P"/><text x="656" y="386" class="pt">P</text>
+  </g>
+  <g id="col1-C1">
+    <rect x="496" y="412" width="320" height="42" class="Q"/><text x="656" y="440" class="qt">Q</text>
+  </g>
+  <text x="1018" y="41" class="title">分块共享</text><text x="1018" y="70" class="sub">每个段均分给 P 和 Q</text>
+  <g id="col2-A0">
+    <rect x="858" y="106" width="160" height="42" class="P"/><text x="938" y="134" class="pt">P</text>
+    <rect x="1018" y="106" width="160" height="42" class="Q"/><text x="1098" y="134" class="qt">Q</text>
+  </g>
+  <g id="col2-A1">
+    <rect x="858" y="160" width="160" height="42" class="P"/><text x="938" y="188" class="pt">P</text>
+    <rect x="1018" y="160" width="160" height="42" class="Q"/><text x="1098" y="188" class="qt">Q</text>
+  </g>
+  <g id="col2-B0">
+    <rect x="858" y="232" width="160" height="42" class="P"/><text x="938" y="260" class="pt">P</text>
+    <rect x="1018" y="232" width="160" height="42" class="Q"/><text x="1098" y="260" class="qt">Q</text>
+  </g>
+  <g id="col2-B1">
+    <rect x="858" y="286" width="160" height="42" class="P"/><text x="938" y="314" class="pt">P</text>
+    <rect x="1018" y="286" width="160" height="42" class="Q"/><text x="1098" y="314" class="qt">Q</text>
+  </g>
+  <g id="col2-C0">
+    <rect x="858" y="358" width="160" height="42" class="P"/><text x="938" y="386" class="pt">P</text>
+    <rect x="1018" y="358" width="160" height="42" class="Q"/><text x="1098" y="386" class="qt">Q</text>
+  </g>
+  <g id="col2-C1">
+    <rect x="858" y="412" width="160" height="42" class="P"/><text x="938" y="440" class="pt">P</text>
+    <rect x="1018" y="412" width="160" height="42" class="Q"/><text x="1098" y="440" class="qt">Q</text>
+  </g>
+  <rect x="20" y="484" width="1160" height="43" rx="6" fill="#f0f5f8"/>
+  <text x="600" y="512" class="note">控制面已按配额策略划分资源池，此时还没有创建 VSegment。</text>
+<style>text,tspan{font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif!important}.text-bold{font-weight:700}</style></svg>

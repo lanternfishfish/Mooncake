@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 888" width="1440" height="888" role="img" aria-labelledby="title desc" font-family="Segoe UI, Arial, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title id="title">SubMasters  ·  Striped replica</title>
+<desc id="desc">M1 serves both partitions. Their two pools have disjoint ranges. PT 512 selects the green pool. The striped replica of w uses VSegment 1. Its members lie on A, B and C within one pool.</desc>
+<rect x="0" y="0" width="1440" height="888" rx="0" fill="#FFFFFF" stroke="none" stroke-width="0" />
+<g id="heading">
+<text x="36" y="57" text-anchor="start" font-size="36" font-weight="700" fill="#132C44" >SubMasters  ·  Striped replica</text>
+<rect x="987" y="34" width="23" height="23" rx="5" fill="#D5F3E9" stroke="#108671" stroke-width="2" />
+<text x="1022" y="54" text-anchor="start" font-size="21" font-weight="700" fill="#006B57" >Selected pool</text>
+<rect x="1190" y="34" width="23" height="23" rx="5" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />
+<text x="1225" y="54" text-anchor="start" font-size="21" font-weight="700" fill="#714003" >Volume for w</text>
+<line x1="36" y1="85" x2="1404" y2="85" stroke="#D0DBE4" stroke-width="1.5" />
+</g>
+<g id="request">
+<rect x="36" y="114" width="358" height="90" rx="12" fill="#FFFFFF" stroke="#254864" stroke-width="2" />
+<text x="215" y="150" text-anchor="middle" font-size="25" font-weight="700" fill="#132C44" >Store Client</text>
+<text x="215" y="182" text-anchor="middle" font-size="22" font-weight="400" fill="#445B70" >Put(tenant, w)</text>
+<line x1="395" y1="158" x2="600" y2="158" stroke="#254864" stroke-width="2.6" />
+<polygon points="610,158 597,151 597,165" fill="#254864"/>
+<text x="502.5" y="146" text-anchor="middle" font-size="20" font-weight="700" fill="#254864" >Hash the key</text>
+<rect x="612" y="114" width="356" height="90" rx="12" fill="#EFF9F5" stroke="#108671" stroke-width="2.5" />
+<text x="790" y="151" text-anchor="middle" font-size="27" font-weight="700" fill="#006B57" >PT 512</text>
+<text x="790" y="183" text-anchor="middle" font-size="20" font-weight="400" fill="#445B70" >KV partition for key w</text>
+<line x1="970" y1="158" x2="1100" y2="158" stroke="#254864" stroke-width="2.6" />
+<polygon points="1110,158 1097,151 1097,165" fill="#254864"/>
+<text x="1040" y="146" text-anchor="middle" font-size="20" font-weight="700" fill="#254864" >By group</text>
+<rect x="1112" y="114" width="292" height="90" rx="12" fill="#FFFFFF" stroke="#254864" stroke-width="2" />
+<text x="1258" y="150" text-anchor="middle" font-size="25" font-weight="700" fill="#132C44" >SubMaster M1</text>
+<text x="1258" y="182" text-anchor="middle" font-size="18" font-weight="400" fill="#445B70" >Serves PT 511 and PT 512</text>
+<line x1="790" y1="205" x2="790" y2="257" stroke="#108671" stroke-width="3.4" />
+<polygon points="790,266 781,251.6 799,251.6" fill="#108671"/>
+<text x="811" y="242" text-anchor="start" font-size="20" font-weight="700" fill="#006B57" >Select the pool by partition</text>
+</g>
+<line x1="704" y1="461" x2="736" y2="461" stroke="#8498A5" stroke-width="2.2" stroke-dasharray="4 4"/>
+<line x1="704" y1="567" x2="736" y2="567" stroke="#8498A5" stroke-width="2.2" stroke-dasharray="4 4"/>
+<line x1="704" y1="673" x2="736" y2="673" stroke="#8498A5" stroke-width="2.2" stroke-dasharray="4 4"/>
+<g id="pool-511">
+<rect x="36" y="268" width="668" height="482" rx="16" fill="#F1F6FD" stroke="#7199C5" stroke-width="2.5" />
+<text x="60" y="313" text-anchor="start" font-size="27" font-weight="700" fill="#36598A" >Pool for PT 511</text>
+<text x="680" y="312" text-anchor="end" font-size="20" font-weight="400" fill="#36598A" >One range from each psegment</text>
+<line x1="60" y1="337" x2="680" y2="337" stroke="#ABC1DE" stroke-width="1.6" />
+<text x="78" y="388" text-anchor="start" font-size="22" font-weight="700" fill="#132C44" >Pool ranges</text>
+<g id="pool-511-psegment-1">
+<rect x="58" y="416" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#ABC1DE" stroke-width="1.7" />
+<text x="76" y="453" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 1</text>
+<text x="76" y="484" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >Host A · range</text>
+<line x1="270" y1="431" x2="270" y2="492" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="295" y="431" width="168.5" height="61" rx="8" fill="#DAE8F9" stroke="#ABC1DE" stroke-width="1.6" />
+<text x="379.25" y="470" text-anchor="middle" font-size="25" font-weight="700" fill="#36598A" data-vsegment="0" data-member="0">m0</text>
+<rect x="495.5" y="431" width="168.5" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="579.75" y="470" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" data-unused="true">Free</text>
+</g>
+<g id="pool-511-psegment-2">
+<rect x="58" y="522" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#ABC1DE" stroke-width="1.7" />
+<text x="76" y="559" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 2</text>
+<text x="76" y="590" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >Host B · range</text>
+<line x1="270" y1="537" x2="270" y2="598" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="295" y="537" width="168.5" height="61" rx="8" fill="#DAE8F9" stroke="#ABC1DE" stroke-width="1.6" />
+<text x="379.25" y="576" text-anchor="middle" font-size="25" font-weight="700" fill="#36598A" data-vsegment="0" data-member="1">m1</text>
+<rect x="495.5" y="537" width="168.5" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="579.75" y="576" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" data-unused="true">Free</text>
+</g>
+<g id="pool-511-psegment-3">
+<rect x="58" y="628" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#ABC1DE" stroke-width="1.7" />
+<text x="76" y="665" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 3</text>
+<text x="76" y="696" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >Host C · range</text>
+<line x1="270" y1="643" x2="270" y2="704" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="295" y="643" width="168.5" height="61" rx="8" fill="#DAE8F9" stroke="#ABC1DE" stroke-width="1.6" />
+<text x="379.25" y="682" text-anchor="middle" font-size="25" font-weight="700" fill="#36598A" data-vsegment="0" data-member="2">m2</text>
+<rect x="495.5" y="643" width="168.5" height="61" rx="8" fill="#F4F7FA" stroke="#9DAFBE" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="579.75" y="682" text-anchor="middle" font-size="21" font-weight="400" fill="#445B70" data-unused="true">Free</text>
+</g>
+<rect x="285" y="354" width="188.5" height="50" rx="11" fill="#DAE8F9" stroke="none" stroke-width="0" />
+<rect x="285" y="354" width="188.5" height="375" rx="12" fill="none" stroke="#ABC1DE" stroke-width="1.7" />
+<text x="379.25" y="388" text-anchor="middle" font-size="21" font-weight="700" fill="#36598A" >VSegment 0</text>
+<text x="579.75" y="388" text-anchor="middle" font-size="21" font-weight="700" fill="#445B70" >Unallocated</text>
+</g>
+<g id="pool-512">
+<rect x="736" y="268" width="668" height="482" rx="16" fill="#EFF9F5" stroke="#108671" stroke-width="3" />
+<text x="760" y="313" text-anchor="start" font-size="27" font-weight="700" fill="#006B57" >Pool for PT 512</text>
+<text x="1380" y="312" text-anchor="end" font-size="20" font-weight="400" fill="#006B57" >One range from each psegment</text>
+<line x1="760" y1="337" x2="1380" y2="337" stroke="#9BC9BB" stroke-width="1.6" />
+<text x="778" y="388" text-anchor="start" font-size="22" font-weight="700" fill="#132C44" >Pool ranges</text>
+<g id="pool-512-psegment-1">
+<rect x="758" y="416" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="776" y="453" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 1</text>
+<text x="776" y="484" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >Host A · range</text>
+<line x1="970" y1="431" x2="970" y2="492" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="995" y="431" width="168.5" height="61" rx="8" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />
+<text x="1079.25" y="470" text-anchor="middle" font-size="25" font-weight="700" fill="#714003" data-vsegment="1" data-member="0">m0</text>
+<rect x="1195.5" y="431" width="168.5" height="61" rx="8" fill="#D5F3E9" stroke="#9BC9BB" stroke-width="1.6" />
+<text x="1279.75" y="470" text-anchor="middle" font-size="25" font-weight="700" fill="#006B57" data-vsegment="2" data-member="0">m0</text>
+</g>
+<g id="pool-512-psegment-2">
+<rect x="758" y="522" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="776" y="559" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 2</text>
+<text x="776" y="590" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >Host B · range</text>
+<line x1="970" y1="537" x2="970" y2="598" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="995" y="537" width="168.5" height="61" rx="8" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />
+<text x="1079.25" y="576" text-anchor="middle" font-size="25" font-weight="700" fill="#714003" data-vsegment="1" data-member="1">m1</text>
+<rect x="1195.5" y="537" width="168.5" height="61" rx="8" fill="#D5F3E9" stroke="#9BC9BB" stroke-width="1.6" />
+<text x="1279.75" y="576" text-anchor="middle" font-size="25" font-weight="700" fill="#006B57" data-vsegment="2" data-member="1">m1</text>
+</g>
+<g id="pool-512-psegment-3">
+<rect x="758" y="628" width="624" height="91" rx="10" fill="#FFFFFF" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="776" y="665" text-anchor="start" font-size="23" font-weight="700" fill="#132C44" >psegment 3</text>
+<text x="776" y="696" text-anchor="start" font-size="20" font-weight="400" fill="#445B70" >Host C · range</text>
+<line x1="970" y1="643" x2="970" y2="704" stroke="#D0DBE4" stroke-width="1.5" />
+<rect x="995" y="643" width="168.5" height="61" rx="8" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />
+<text x="1079.25" y="682" text-anchor="middle" font-size="25" font-weight="700" fill="#714003" data-vsegment="1" data-member="2">m2</text>
+<rect x="1195.5" y="643" width="168.5" height="61" rx="8" fill="#D5F3E9" stroke="#9BC9BB" stroke-width="1.6" />
+<text x="1279.75" y="682" text-anchor="middle" font-size="25" font-weight="700" fill="#006B57" data-vsegment="2" data-member="2">m2</text>
+</g>
+<rect x="985" y="354" width="188.5" height="50" rx="11" fill="#FFF6DC" stroke="none" stroke-width="0" />
+<rect x="985" y="354" width="188.5" height="375" rx="12" fill="none" stroke="#BA690C" stroke-width="2.8" />
+<text x="1079.25" y="388" text-anchor="middle" font-size="21" font-weight="700" fill="#714003" >VSegment 1</text>
+<rect x="1185.5" y="354" width="188.5" height="50" rx="11" fill="#D5F3E9" stroke="none" stroke-width="0" />
+<rect x="1185.5" y="354" width="188.5" height="375" rx="12" fill="none" stroke="#9BC9BB" stroke-width="1.7" />
+<text x="1279.75" y="388" text-anchor="middle" font-size="21" font-weight="700" fill="#006B57" >VSegment 2</text>
+</g>
+<g id="reading-notes">
+<text x="36" y="805" text-anchor="start" font-size="23" font-weight="700" fill="#006B57" >Rows</text>
+<text x="205" y="805" text-anchor="start" font-size="22" font-weight="400" fill="#132C44" >Each psegment is split evenly across 1,024 partitions. Only PT 511 and PT 512 are shown.</text>
+<text x="36" y="851" text-anchor="start" font-size="23" font-weight="700" fill="#714003" >Columns</text>
+<text x="205" y="851" text-anchor="start" font-size="22" font-weight="400" fill="#132C44" >Key w uses VSegment 1. Its three members come from the same pool, one contiguous extent per host.</text>
+</g>
+</svg>
