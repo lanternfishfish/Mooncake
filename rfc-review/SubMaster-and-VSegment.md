@@ -4,20 +4,22 @@
 
 SubMaster distributes metadata requests across processes. VSegment lets one Put or Get use bandwidth from several hosts. **Resource pools let us combine these two features while keeping them independent.**
 
-**SubMaster determines who can update a key. Quota policy defines how the control plane divides physical memory among pools. VSegment takes all its members from one pool.**
+> **A test for modularity.** We should be able to enable or disable SubMaster, change the quota policy or reorganize pools without changing the client-side data transfer protocol for VSegment.
+
+For example, a client may have to ask a different Master where a key lives. If the volume layout stays the same, reading the same bytes should still take it to the same physical ranges on the same hosts.
 
 ## How resource pools decouple SubMaster and VSegment
 
-The Store provides storage capacity. The **control plane** organizes that capacity into **resource pools**. For each physical memory segment (**psegment**) registered by a storage client, the **quota policy** tells the control plane whether to assign the whole segment to one pool or divide it into disjoint ranges for several pools.
+The Store provides storage capacity. The **control plane** organizes that capacity into **resource pools**. For each registered physical segment (**psegment**), the **quota policy** tells the control plane whether to assign the whole segment to one pool or divide it into disjoint ranges for several pools. The diagrams below use memory segments.
 
-With a single Master, the control plane can assign all eligible memory to one default pool. With SubMasters, it creates one pool per KV partition. Each partition's **quota** specifies which physical ranges belong to its pool.
+With a single Master, the control plane can assign all eligible capacity to one default pool. With SubMasters, it creates one pool per KV partition. Each partition's **quota** specifies which physical ranges belong to its pool.
 
 ### How the quota policy divides psegments
 
 Suppose hosts A, B and C each register two equally sized psegments. We can give pools P and Q equal capacity in two different ways.
 
 - **Exclusive psegments.** Each psegment belongs entirely to one pool. On each host, P gets the first psegment and Q gets the second.
-- **Shared psegments.** Several pools receive separate ranges of the same psegment. The current VSegment design uses a static quota that splits every eligible psegment evenly among the partitions. In this example, P and Q each get half of every psegment.
+- **Shared psegments.** Several pools receive separate ranges of the same psegment. The current static quota policy splits each eligible psegment evenly among the partitions. In this example, P and Q each get half of every psegment.
 
 **After quota assignment**, each row shows one psegment. Green marks the ranges assigned to P and blue marks those assigned to Q. No space has been reserved for a VSegment yet.
 
@@ -31,13 +33,21 @@ Both policies can be **static**. The assignment stays fixed while use of the poo
 
 ### What VSegment sees
 
-**A VSegment belongs to a partition through its pool.** In all three cases, VSegment takes one member from P on each host. It needs no knowledge of how P was formed or which SubMaster serves the partition.
+In all three cases, the Master selects P. It gives the volume manager an allocator (`ExtentAllocator`) that can reserve contiguous ranges (**extents**) only within P. To build the volume shown above, the manager asks for one extent on each of A, B and C. It needs neither the quota plan nor the identity of the primary. In a partitioned deployment, **the volume belongs to a partition through its pool**.
 
-An ordinary replica can occupy a contiguous range in the pool before any VSegment exists. As demand grows, the control plane can create VSegments from the remaining space in that pool.
+An ordinary replica and a volume member draw from the same free space. If an ordinary replica already occupies the first 10 MiB on B, the allocator must exclude those bytes when it selects a member on B. Once the volume exists, a write into that volume reserves logical space inside it. The pool reserves the members once, when the volume is created.
 
-## Two decisions for the same key
+### Can a pool contain more than one storage medium?
 
-The SubMaster RFC uses 1,024 KV partitions (PT 0–1023). In this example, each host contributes a 16 GiB psegment. An even split gives PT 512 one contiguous 16 MiB range on each host. Keys `y` and `w` both hash to PT 512. The client uses the partition's group to find the current primary. The primary uses the partition itself to select a pool.
+We propose **one pool per partition, with a separate allocator for each medium**. A single Master can use the same arrangement in its default pool. The Master selects the pool and the medium, then passes the corresponding extent allocator to the volume manager. This keeps the rest of the pool management interface out of VSegment.
+
+A pool could contain both memory (MEM) and NVMe over Fabrics (NoF) storage. **Each volume uses a single medium.** If only two hosts in P offer NoF storage, a request for a three-host NoF volume cannot use memory for the third member. Two MEM volumes with different stripe sizes still draw from the same free space in P.
+
+The [VSegment RFC](RFC-VSegment.md) starts with memory. NoF illustrates how the design could extend to another medium. It would need its own device addressing, alignment checks and I/O submission path.
+
+## Who serves the key, and which pool can it use?
+
+The SubMaster RFC uses 1,024 KV partitions (PT 0–1023). In this example, each host contributes a 16 GiB psegment. An even split gives PT 512 one contiguous 16 MiB range on each host. Keys `y` and `w` both hash to PT 512. The client uses the partition's group to find the primary authorized to update the key. The primary uses the partition itself to select a pool.
 
 ```mermaid
 flowchart TB
@@ -99,8 +109,50 @@ Suppose group 1 now moves from M1 to M3. Copying the key index alone would tell 
 | --- | --- |
 | SubMaster | The group's key metadata, outstanding operations and lease protections. Only the new primary may commit or release space after the switch. |
 | Resource management | The same partition ranges and segment instances, with the reservation for `y` and all three members of V accounted for. |
-| VSegment | V's identity, ordered members, stripe size and logical allocation state, even with no live keys. |
+| VSegment | V's identity, medium, ordered members, stripe size and logical allocation state, even with no live keys. |
 
 SubMaster coordinates the handoff. Each module restores its own state. Once M3 takes over, only M3 can allocate or release space in the group's pools. With the original segments still available, no payload moves and the next write can reuse V.
 
-**A practical review test** is to repeat the handoff with `w` still present. The client's metadata RPC should go to M3. Given the same layout and logical range, it should compute exactly the same fragments on A, B and C. Neither the primary's address nor the group number belongs in the stripe calculation.
+## What does the client need to read `w`?
+
+Repeat the handoff, this time **keeping `w` in V**. The client now asks M3 for the replica. Once it has the response, can it read `w` without consulting the partition map or the pool directory?
+
+The client uses PT 512 and group 1 to find M3. M3 checks its authority and tracks which pool owns V. **For the transfer itself, we propose returning two records**, with a single copy of the layout shared by all replicas on V in the response.
+
+| Record | Example for `w` | How the client uses it |
+| --- | --- | --- |
+| Replica descriptor (`VSegmentDescriptor`) | Volume V, logical offset 0, length 10 MiB | The client locates `w` within V. |
+| Volume layout (`VSegmentLayoutEntry`) | V, medium MEM, stripe size 2 MiB, mapping version and ordered members A, B, C. Each member identifies a segment instance, a base offset and a length. | The client maps the requested bytes to members and uses the appropriate I/O path for the medium. |
+
+**We propose removing `partition_id` from both records. Neither needs a `pool_id`.** The client joins them by `vsegment_id`, which must be unique across pools. The medium appears once in the layout. The client resolves each member's current endpoint using its segment identity. Moving a group leaves the volume ID and layout unchanged. Changing the members, stripe size or medium creates a new volume ID.
+
+Existing formats that carry a partition ID need a versioned migration. Readers must still validate old layouts under the old rules. Protocol selection depends on what the reader supports, independent of the SubMaster setting.
+
+### Check one read across three hosts
+
+In the [pool example above](#one-pool-two-kinds-of-free-space), `w` starts at offset 0 in V. Read `[3, 7)` MiB of `w`. The first three stripes cover A, B and C in order, and the fourth returns to A. The read starts halfway through B's first stripe and ends halfway through A's second stripe.
+
+```mermaid
+flowchart TB
+    R["Read w · 3–7 MiB"] --> V["V · 2 MiB stripes · A, B, C"]
+    V -->|"3–4 MiB"| B["B · member offset 1 MiB"]
+    V -->|"4–6 MiB"| C["C · member offset 0"]
+    V -->|"6–7 MiB"| A["A · member offset 2 MiB"]
+    B -->|"1 MiB"| D["Result · 4 MiB in request order"]
+    C -->|"2 MiB"| D
+    A -->|"1 MiB"| D
+```
+
+The three ranges on the arrows are offsets within `w`. Each host box shows an offset from the start of that member. On B, `y` occupies the first 10 MiB of the partition's range, so the read starts **11 MiB into that range**. The client adds 1 MiB to the member base supplied in the layout. It never has to look up where PT 512 starts or how much space `y` occupies.
+
+### How to check the protocol boundary
+
+Use the same client transfer code for each check. These are comparisons between configurations. They do not require a live switch between deployment modes.
+
+| Change | Expected result |
+| --- | --- |
+| Use a single Master with a default pool, then SubMasters with partition pools. | Metadata routing changes. The same client decodes the descriptor and layout and issues the read without a pool lookup. |
+| Assign whole segments, split them into ranges or reorganize the pools. | With the same physical layout, the read reaches the same segment instances and byte ranges. If a new volume is placed elsewhere, the same client reads it using the new layout. |
+| Hand group 1 from M1 to M3 with `w` still present. | Only the metadata destination changes in this example. The client still reads 1 MiB from B, 2 MiB from C and 1 MiB from A. The 4 MiB result is byte-for-byte identical. |
+
+**If the transfer code needs the partition ID, pool ID or quota policy to work out any of those three addresses, the modules are still coupled.**
