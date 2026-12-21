@@ -43,7 +43,7 @@ With VSegment, the client reads 3 MiB from A, 3 MiB from B and 4 MiB from C in p
 | Member | A contiguous extent in a physical segment, identified by the segment instance, base offset and length. |
 | VSegment | An ordered set of equal-sized members presented as one logical address space. |
 | Layout | The immutable mapping from logical offsets to members. It contains the member list, stripe size and mapping version. |
-| Striped replica | A reference to a VSegment and a range within it, `(vsegment_id, logical_offset, length)`. |
+| Replica | A replica stored in a VSegment occupies one contiguous logical range. Its descriptor identifies that range with `(vsegment_id, logical_offset, length)`. |
 
 The Master keeps the layout once per VSegment. A response can carry the layout alongside the replica descriptor, sharing it across entries in a batch. A client that already has the layout may reuse it. A change to the member list or stripe size creates a new VSegment ID. An endpoint that comes back under the same name must not silently take the place of an old member.
 
@@ -79,7 +79,7 @@ A deployment can start with a small number of VSegments and add more as demand g
 
 The Master accounts for free space at two levels.
 
-- **Free space in a VSegment** can hold more striped replicas. Deleting the last object may leave an empty VSegment ready for reuse.
+- **Free space in a VSegment** can hold more replicas. Deleting the last object may leave an empty VSegment ready for reuse.
 - **Unassigned space in the pool** can supply new members or ordinary replicas. An extent returns to the pool only when the VSegment retires.
 
 A cluster can assign all its memory to VSegments and still have room for new objects. In a mixed deployment, ordinary allocations and member allocations must respect the same physical reservations. Evicting a striped object alone does not free space for an ordinary replica.
@@ -98,7 +98,7 @@ Recovery needs both the physical reservations and the logical allocations. The M
 
 ## Compatibility and Rollout
 
-We propose making VSegment opt-in and starting with memory segments. Existing callers would continue to get ordinary replicas by default. Before enabling striped writes, all readers that can encounter a striped descriptor must understand it. Disabling new striped writes must leave existing objects readable. A downgrade to binaries without VSegment support requires first draining or converting those objects and their recovery state.
+We propose making VSegment opt-in and starting with memory segments. Existing callers would continue to get ordinary replicas by default. Before enabling writes to VSegments, ensure that all clients that may read these replicas can interpret the replica descriptor and the VSegment layout. Disabling new striped writes must leave existing objects readable. A downgrade to binaries without VSegment support requires first draining or converting those objects and their recovery state.
 
 ### Compatibility with SubMaster
 
@@ -112,7 +112,7 @@ Compare ordinary memory replicas with VSegment replicas under the same workload 
 - Measure Master CPU time, physical allocations, metadata bytes per object and unused capacity within VSegments.
 - Verify that full and partial reads match the original bytes across stripe and buffer boundaries. Inject a failed fragment and check that a partial replica never becomes visible.
 - Exercise mixed allocations, restart and member loss. Verify that no two live allocations overlap and that free logical space remains usable when all physical space has been assigned.
-- Run the mapping tests with a single Master and the default pool. Repeat with disjoint pools and verify that every member stays within its assigned pool and that the same logical offsets select the same members.
+- Run the mapping tests with a single Master and the default pool. Repeat with disjoint pools using the same client. Verify that every member lies within the pool assigned to its VSegment. For a fixed layout, the same logical range must map to the same physical ranges.
 
 ## Open Questions
 
