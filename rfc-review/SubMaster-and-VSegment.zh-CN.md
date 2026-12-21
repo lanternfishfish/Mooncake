@@ -10,6 +10,8 @@ SubMaster 让多个进程分担元数据请求。VSegment 让一次 Put 或 Get 
 
 例如，客户端可能需要向另一台 Master 查询某个键的存储位置。只要卷布局没有变化，读取同一段数据时，客户端就应当访问相同主机上的相同物理区间。
 
+文末的[代码设计草案](#代码设计草案)沿用同一个例子，说明分配器、RPC 字段和写入时序。
+
 ## 资源池如何让 SubMaster 与 VSegment 解耦
 
 Store 提供存储资源，**控制面**负责将这些资源组织成**资源池（Pool）**。对于已注册的物理段（**psegment**），控制面可以根据**配额策略（Quota policy）**将整段划给一个池，也可以将其中互不重叠的区间分别划给多个池。下图以内存段为例。
@@ -126,7 +128,7 @@ SubMaster 协调交接，各模块分别恢复自己管理的状态。M3 接管�
 | 副本描述符（`VSegmentDescriptor`） | 卷 V、逻辑偏移 0、长度 10 MiB | 客户端确定 `w` 位于卷内的哪个区间。 |
 | 卷布局（`VSegmentLayoutEntry`） | 卷 V、介质 MEM、条带大小 2 MiB、映射版本，以及按 A、B、C 排列的成员。每个成员给出段实例、起始偏移和长度。 | 客户端把请求映射到各成员，再按介质选择 I/O 路径。 |
 
-**建议从 VSegment 的副本描述符和卷布局中移除 `partition_id`，两者都不新增 `pool_id`。** 客户端通过 `vsegment_id` 关联这两份信息，因此卷 ID 必须跨池唯一。介质只在布局中记录一次。客户端根据段实例标识解析成员当前的访问端点。分组交接时，卷 ID 和布局保持不变。更换成员、条带大小或介质时，分配新的卷 ID。
+**建议从 VSegment 的副本描述符和卷布局中移除 `partition_id`，两者都不新增 `pool_id`。** 客户端通过 `vsegment_id` 关联这两份信息，因此卷 ID 必须跨池唯一。介质只在布局中记录一次。响应中带有各段实例当前的访问端点。分组交接时，卷 ID 和布局保持不变。更换成员、条带大小或介质时，分配新的卷 ID。
 
 对于已经携带分区号的旧格式，需要分版本迁移。读端仍须按原有规则校验旧布局。使用哪个协议版本取决于读端的能力，与 SubMaster 是否开启无关。
 
@@ -158,3 +160,183 @@ flowchart TB
 | 保留 `w`，把分组 1 从 M1 交给 M3 | 本例中只改变元数据请求的目的地。客户端仍从 B 读 1 MiB、从 C 读 2 MiB、从 A 读 1 MiB。返回的 4 MiB 数据应逐字节一致。 |
 
 **如果客户端在计算这三个物理地址时还需要分区号、池 ID 或配额策略，说明模块之间仍然存在耦合。**
+
+## 代码设计草案
+
+M1 为 `y` 预留了 10 MiB。建卷时，怎样保证这段空间不会再分给 V？这个问题决定了谁持有分配器，也决定了交接时要恢复哪些状态。下面的类名和字段类型是接口建议，图中省略了错误类型和部分参数。
+
+### 每个池按介质设置分配器
+
+控制面划分容量时调用 `QuotaPolicy::Plan`。`ResourcePoolManager::Install` 对照已注册的段实例检查每个区间，发现重叠就拒绝该方案。检查通过后才允许从池中分配。一个获配区间可以覆盖整个物理段，也可以只覆盖其中一部分。建池时无需建卷。
+
+```mermaid
+classDiagram
+    direction TB
+    class QuotaPolicy {
+        <<interface>>
+        +Plan() QuotaPlan
+    }
+    class ResourcePoolManager {
+        +Install(plan)
+        +Acquire() PoolAccess
+    }
+    class ResourcePool {
+        +PoolId pool_id
+        +GetAllocator(medium)
+    }
+    class MediumAllocator {
+        +allocators() AllocatorManager
+        +extents() ExtentAllocator
+    }
+    class ExtentAllocator {
+        <<interface>>
+        +medium() Medium
+        +AllocateExtent(request) ExtentHandle
+    }
+    class AllocationStrategy {
+        +Allocate()
+    }
+    class VSegmentManager {
+        +Create(profile)
+        +StartPut()
+        +CommitPut()
+        +AbortPut()
+    }
+    ResourcePoolManager ..> QuotaPolicy : 规划
+    ResourcePoolManager "1" *-- "0..*" ResourcePool
+    ResourcePool "1" *-- "0..*" MediumAllocator : 每种介质一份
+    MediumAllocator *-- AllocatorManager
+    MediumAllocator ..|> ExtentAllocator
+    AllocationStrategy ..> AllocatorManager
+    VSegmentManager ..> ExtentAllocator
+```
+
+实心菱形表示持有关系。`MediumAllocator` 实现 `ExtentAllocator` 接口，同时为普通副本提供 `AllocatorManager`。两条路径通过**同一组底层分配器**预留物理空间。如果只按段名筛选，两个共享同一物理段的池仍有可能分配到相同的字节。
+
+分区部署时，`PartitionRouter` 根据键找到主节点。`MasterService` 校验自己是否有权处理请求，再选择资源池。单 Master 可以直接选择默认池。下面用 C++ 伪代码展示一份 MEM 副本如何选择分配路径。
+
+```cpp
+auto access = pools.Acquire(pool_id, authority);
+auto mem = access.pool().GetAllocator(Medium::MEM);
+
+if (layout == Layout::Ordinary) {
+    auto replicas = strategy.Allocate(mem->allocators(), bytes, 1);
+} else {
+    auto& volumes = access.GetOrCreateManager(mem->extents());
+    auto reservation = volumes.StartPut(operation_id, bytes, profile);
+}
+```
+
+`PoolAccess` 保证访问期间选中的池仍然有效。同一池内，每种介质按需创建一个 `VSegmentManager`。创建时注入 `ExtentAllocator`。如果规格要求的 `required_medium` 与分配器的介质不匹配，卷管理模块就拒绝该请求。条带大小不同的规格可以共用这个管理器。每个卷有独立的 `LogicalRangeAllocator`。只要已有卷能放下 `w`，本次写入就无需再分配物理空间。
+
+### Master 维护哪些状态
+
+偏移和长度均以字节为单位（`uint64`）。`PoolBinding` 是一次查询的结果。Master 根据分组归属取得主节点和归属代次，根据分区取得资源池。
+
+`(segment_id, segment_generation)` 共同标识一个段实例。物理段重新注册后，即使名称相同，也不能直接替代旧卷的成员。
+
+| 记录 | 关键字段 | 约束 |
+| --- | --- | --- |
+| `PoolBinding` | `partition_id`（可选）、`pool_id`、`primary_id`、`route_epoch` | 默认池无需分区号。交接会改变管理权限。所有修改操作都要校验当前归属代次，包括释放空间。 |
+| `QuotaPlan` 及获配区间 | `config_generation`、`grants[]`。每项包含 `pool_id`、`medium`、段实例、`base_offset`、`length`。 | 配额方案规定每个池可以使用哪些字节。配额版本与主节点归属代次可以独立变化。 |
+| `VSegmentProfile` | `name`、`required_medium`、`member_count`、`member_extent_size`、`stripe_size`、`io_alignment` | V 需要三个 6 MiB 的 MEM 成员，条带大小为 2 MiB。成员长度必须是条带大小的整数倍。V 的每个成员可容纳三个条带。 |
+| `ExtentRequest` | `length`、`alignment`、`excluded_segments`、`excluded_hosts` | 建卷 V 时，每选定一个成员，就把所在主机加入下一次申请的排除列表。 |
+| `ExtentHandle` | `allocation_id`、段实例、`base_offset`、`length`、`reserved_length` | 句柄持有一份物理预留，只能移动。持久化时保留分配标识和完整的占用范围，包括对齐填充。 |
+| `VolumeRecord` | `vsegment_id`、`pool_id`、`profile_name`、`lifecycle`、`layout`、有序的 `member_allocation_ids[]`、`logical_state` | 分配标识与布局成员按下标一一对应。只持久化布局中的稳定字段。空卷仍然持有成员。 |
+| 卷内的 `ReservationRecord` | `operation_id`、`range.offset`、`range.length` | 分别记录待提交的写入和已提交的区间。淘汰对象后，等在途访问结束再释放对象占用的逻辑区间。 |
+
+M3 接管时先恢复各池的获配区间，再恢复普通副本和所有尚未退役的卷所占用的物理空间。各卷的逻辑状态也必须来自同一恢复点。恢复完成后才能开放分配。以空卷 V 为例，恢复后应当是 **B 上可用 0 MiB，V 内可用 18 MiB**。M1 销毁旧句柄时不得释放已交给 M3 的空间。
+
+### 哪些字段随 RPC 响应返回
+
+每份副本返回一条描述符。同一次响应中，每个卷只返回一份布局。下图列出新版格式的建议字段。`MemberAccess` 随成员返回，访问位置刷新时无需改变卷布局。
+
+```mermaid
+classDiagram
+    direction TB
+    class VSegmentTransferPlanner {
+        +Plan(replica, slices, layouts) VSegmentTransferPlan
+    }
+    class VSegmentDescriptor {
+        +VolumeId vsegment_id
+        +uint64 logical_offset
+        +uint64 length
+        +OperationId operation_id
+    }
+    class VSegmentLayoutEntry {
+        +VolumeId vsegment_id
+        +Medium medium
+        +uint64 stripe_size
+        +uint64 logical_capacity
+        +MappingAlgorithm mapping_algorithm
+        +uint32 mapping_version
+        +uint32 checksum
+    }
+    class VSegmentLayoutMember {
+        +SegmentId segment_id
+        +uint64 segment_generation
+        +uint64 base_offset
+        +uint64 length
+    }
+    class MemberAccess {
+        +Endpoint endpoint
+        +AccessParams params
+    }
+    VSegmentTransferPlanner ..> VSegmentDescriptor : 读取范围
+    VSegmentTransferPlanner ..> VSegmentLayoutEntry : 按卷 ID 查找
+    VSegmentLayoutEntry "1" *-- "1..*" VSegmentLayoutMember : 有序成员
+    VSegmentLayoutMember "1" *-- "1" MemberAccess : 访问位置
+```
+
+- **标识。** `vsegment_id` 跨池唯一，永不复用。`operation_id` 沿用已有的写操作标识。计算条带位置只使用逻辑范围和卷布局。
+- **校验。** `checksum` 覆盖卷 ID、介质、条带大小、逻辑容量、映射算法及版本，以及按顺序排列的段实例和成员区间。运行时访问参数不参与校验。若布局缺失或冲突、段实例已失效，或映射版本无法识别，在提交 I/O 前报错。
+- **寻址。** MEM 的 `params` 提供 `base_address`。在基址上加上成员在段内的 `base_offset` 和成员内偏移，同时检查边界与溢出。未来支持 NoF 时，`params` 可以提供 `namespace_id` 和 `block_size`，先检查对齐，再把字节换算为块。
+
+本例中，PT 512 的配额起点为 `512 × 16 MiB = 8 GiB`。B 上的成员在物理段内从 `8 GiB + 10 MiB` 开始。第一个片段又从成员内偏移 1 MiB 处开始。因此，传输规划器在 B 上得到的地址是 `base_address + 8 GiB + 11 MiB`。描述符中无需包含 `y` 的信息或配额划分方式。
+
+### 向卷 V 写入第一个对象
+
+下图展示建卷成功后，写入可能出现的两种结果。提交或撤销前，Master 要再次检查自己是否仍有权限。也可以提前建卷，这样写入时就跳过建卷步骤。
+
+```mermaid
+sequenceDiagram
+    participant C as 客户端
+    participant M as Master
+    participant V as 卷管理
+    participant E as 物理分配器
+    participant H as 主机 A、B、C
+    C->>M: PutStart(w, 10 MiB)
+    M->>M: 校验权限，选池 512 的 MEM
+    M->>V: StartPut
+    opt 已有卷放不下
+        loop 每台主机取一个成员
+            V->>E: AllocateExtent(6 MiB)
+            E-->>V: ExtentHandle
+        end
+        V->>V: 三个成员齐备后发布 V
+    end
+    V->>V: 在 V 内预留 10 MiB
+    V-->>M: 预留记录与布局
+    M-->>C: 副本描述符与布局
+    C->>H: 并行写入各片段
+    H-->>C: 各片段完成结果
+    alt 所有片段成功
+        C->>M: PutEnd
+        M->>V: CommitPut
+        M-->>C: 发布副本后确认
+    else 失败或超时
+        C->>M: PutRevoke
+        M->>V: AbortPut
+        V->>V: 等在途访问结束后再复用
+    end
+```
+
+**两种失败，回收的空间不同。** 如果 C 无法提供成员，就归还 A、B 上尚未发布的预留区间，不能把只有两个成员的 V 发布出去。如果 V 已经发布，随后某个片段写入失败，只撤销 `w` 的逻辑预留。V 仍持有全部成员。等在途 I/O 无法再触及这段空间后，才能复用逻辑区间。如果无法确定是否已发布，先核对持久化记录，再决定是否回收。
+
+### 如何从现有接口演进
+
+| `mooncake-store` 中的现有实现 | 建议改动 |
+| --- | --- |
+| `AllocationStrategy::Allocate` 返回的副本数可以少于请求数（`include/allocation_strategy.h:187-203 @ 4c23fe21`）。 | 普通副本继续沿用该策略，传入限于当前池的 `AllocatorManager`。建卷时必须取得全部成员。 |
+| `VSegmentManager` 持有 `PartitionQuotaAllocator`（`include/vsegment/vsegment_manager.h:268-275 @ 4c23fe21`）。 | 改为注入物理区间分配器。分区查找和主节点权限校验由卷管理模块的调用方负责。 |
+| 副本描述符和布局都包含 `partition_id`（`include/replica.h:216-224 @ 4c23fe21`、`include/rpc_types.h:25-48 @ 4c23fe21`）。传输规划器比较两者是否一致（`src/vsegment/vsegment_transfer.cpp:30-43 @ 4c23fe21`）。 | 旧记录仍按原规则解码。依赖分区路由的 RPC 将路由信息放入请求上下文。独立协商新格式，协议版本与 SubMaster 开关无关。复用现有条带计算逻辑。 |

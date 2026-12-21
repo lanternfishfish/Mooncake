@@ -8,6 +8,8 @@ SubMaster distributes metadata requests across processes. VSegment lets one Put 
 
 For example, a client may have to ask a different Master where a key lives. If the volume layout stays the same, reading the same bytes should still take it to the same physical ranges on the same hosts.
 
+The [implementation sketch](#implementation-sketch) follows the same example through the allocator, RPC fields and write sequence.
+
 ## How resource pools decouple SubMaster and VSegment
 
 The Store provides storage capacity. The **control plane** organizes that capacity into **resource pools**. For each registered physical segment (**psegment**), the **quota policy** tells the control plane whether to assign the whole segment to one pool or divide it into disjoint ranges for several pools. The diagrams below use memory segments.
@@ -124,7 +126,7 @@ The client uses PT 512 and group 1 to find M3. M3 checks its authority and track
 | Replica descriptor (`VSegmentDescriptor`) | Volume V, logical offset 0, length 10 MiB | The client locates `w` within V. |
 | Volume layout (`VSegmentLayoutEntry`) | V, medium MEM, stripe size 2 MiB, mapping version and ordered members A, B, C. Each member identifies a segment instance, a base offset and a length. | The client maps the requested bytes to members and uses the appropriate I/O path for the medium. |
 
-**We propose removing `partition_id` from both records. Neither needs a `pool_id`.** The client joins them by `vsegment_id`, which must be unique across pools. The medium appears once in the layout. The client resolves each member's current endpoint using its segment identity. Moving a group leaves the volume ID and layout unchanged. Changing the members, stripe size or medium creates a new volume ID.
+**We propose removing `partition_id` from both records. Neither needs a `pool_id`.** The client joins them by `vsegment_id`, which must be unique across pools. The medium appears once in the layout. The response supplies the current endpoint for each segment instance. Moving a group leaves the volume ID and layout unchanged. Changing the members, stripe size or medium creates a new volume ID.
 
 Existing formats that carry a partition ID need a versioned migration. Readers must still validate old layouts under the old rules. Protocol selection depends on what the reader supports, independent of the SubMaster setting.
 
@@ -156,3 +158,183 @@ Use the same client transfer code for each check. These are comparisons between 
 | Hand group 1 from M1 to M3 with `w` still present. | Only the metadata destination changes in this example. The client still reads 1 MiB from B, 2 MiB from C and 1 MiB from A. The 4 MiB result is byte-for-byte identical. |
 
 **If the transfer code needs the partition ID, pool ID or quota policy to work out any of those three addresses, the modules are still coupled.**
+
+## Implementation sketch
+
+How does M1 keep the 10 MiB reserved for `y` out of the space it gives to V? The answer determines where to put the allocator and which objects need to survive a handoff. These interfaces and field types are proposals. The diagrams omit error types and some arguments.
+
+### One allocator per pool and medium
+
+The control plane calls `QuotaPolicy::Plan` when assigning capacity. `ResourcePoolManager::Install` checks each range against the registered segment instance and rejects overlapping grants before exposing a pool. A grant covers either a whole segment or a subrange. Creating a pool does not create a volume.
+
+```mermaid
+classDiagram
+    direction TB
+    class QuotaPolicy {
+        <<interface>>
+        +Plan() QuotaPlan
+    }
+    class ResourcePoolManager {
+        +Install(plan)
+        +Acquire() PoolAccess
+    }
+    class ResourcePool {
+        +PoolId pool_id
+        +GetAllocator(medium)
+    }
+    class MediumAllocator {
+        +allocators() AllocatorManager
+        +extents() ExtentAllocator
+    }
+    class ExtentAllocator {
+        <<interface>>
+        +medium() Medium
+        +AllocateExtent(request) ExtentHandle
+    }
+    class AllocationStrategy {
+        +Allocate()
+    }
+    class VSegmentManager {
+        +Create(profile)
+        +StartPut()
+        +CommitPut()
+        +AbortPut()
+    }
+    ResourcePoolManager ..> QuotaPolicy : plans
+    ResourcePoolManager "1" *-- "0..*" ResourcePool
+    ResourcePool "1" *-- "0..*" MediumAllocator : one per medium
+    MediumAllocator *-- AllocatorManager
+    MediumAllocator ..|> ExtentAllocator
+    AllocationStrategy ..> AllocatorManager
+    VSegmentManager ..> ExtentAllocator
+```
+
+The solid diamonds indicate ownership. `MediumAllocator` implements `ExtentAllocator` and exposes an `AllocatorManager` for ordinary placement. Both paths reserve bytes through **the same underlying allocators**. Merely filtering by segment name would allow two pools sharing one segment to allocate the same bytes.
+
+In a partitioned deployment, `PartitionRouter` locates the primary for the key. `MasterService` checks its authority and selects the pool. A single Master selects the default pool directly. Here are the two alternative paths for one MEM replica, in C++ pseudocode.
+
+```cpp
+auto access = pools.Acquire(pool_id, authority);
+auto mem = access.pool().GetAllocator(Medium::MEM);
+
+if (layout == Layout::Ordinary) {
+    auto replicas = strategy.Allocate(mem->allocators(), bytes, 1);
+} else {
+    auto& volumes = access.GetOrCreateManager(mem->extents());
+    auto reservation = volumes.StartPut(operation_id, bytes, profile);
+}
+```
+
+`PoolAccess` keeps the selected pool alive. For each (pool, medium) pair, the Master creates a `VSegmentManager` on demand. The manager receives an `ExtentAllocator` at construction. It rejects a profile whose `required_medium` differs from the allocator's medium. Profiles with different stripe sizes can reuse that manager. Each volume has a separate `LogicalRangeAllocator`. An existing volume with room for `w` needs no new physical allocation.
+
+### State kept by the Master
+
+Offsets and lengths are in bytes (`uint64`). `PoolBinding` is a lookup result. The Master gets the primary and epoch from the group assignment and the pool from the partition.
+
+A segment instance is the pair `(segment_id, segment_generation)`. Reusing a name after re-registration cannot silently redirect an existing volume.
+
+| Record | Key fields | Rule |
+| --- | --- | --- |
+| `PoolBinding` | `partition_id` (optional), `pool_id`, `primary_id`, `route_epoch` | The default pool needs no partition. A handoff changes authority. Check the current epoch on mutations, including release. |
+| `QuotaPlan` and its grants | `config_generation`, `grants[]`. Each grant holds `pool_id`, `medium`, segment instance, `base_offset`, `length`. | A plan specifies which bytes a pool may use. Its generation changes independently of the primary's epoch. |
+| `VSegmentProfile` | `name`, `required_medium`, `member_count`, `member_extent_size`, `stripe_size`, `io_alignment` | For V, request three 6 MiB MEM extents and 2 MiB stripes. Require a whole number of stripes per member. V has three per member. |
+| `ExtentRequest` | `length`, `alignment`, `excluded_segments`, `excluded_hosts` | For V, exclude each selected host before requesting the next member. |
+| `ExtentHandle` | `allocation_id`, segment instance, `base_offset`, `length`, `reserved_length` | A move-only handle owns a physical reservation. Persist its identity and full reserved range, including padding. |
+| `VolumeRecord` | `vsegment_id`, `pool_id`, `profile_name`, `lifecycle`, `layout`, ordered `member_allocation_ids[]`, `logical_state` | Each allocation ID identifies the member at the same index. Persist the stable layout only. An empty volume still owns its members. |
+| `ReservationRecord` within a volume | `operation_id`, `range.offset`, `range.length` | Track pending writes separately from committed ranges. Eviction releases the object's logical range once outstanding access ends. |
+
+On takeover, M3 restores the grants, then the physical reservations of ordinary replicas and all unretired volumes. It restores each volume's logical state from the same recovery point before enabling allocation. For the empty V, this leaves **0 MiB free on B and 18 MiB free inside V**. Destroying M1's stale handles must never release M3's reservations.
+
+### What crosses the RPC boundary
+
+The client receives a descriptor per replica and one layout per distinct volume in the response. The diagram shows the proposed fields for the new format. `MemberAccess` travels with its member and can be refreshed without changing the layout.
+
+```mermaid
+classDiagram
+    direction TB
+    class VSegmentTransferPlanner {
+        +Plan(replica, slices, layouts) VSegmentTransferPlan
+    }
+    class VSegmentDescriptor {
+        +VolumeId vsegment_id
+        +uint64 logical_offset
+        +uint64 length
+        +OperationId operation_id
+    }
+    class VSegmentLayoutEntry {
+        +VolumeId vsegment_id
+        +Medium medium
+        +uint64 stripe_size
+        +uint64 logical_capacity
+        +MappingAlgorithm mapping_algorithm
+        +uint32 mapping_version
+        +uint32 checksum
+    }
+    class VSegmentLayoutMember {
+        +SegmentId segment_id
+        +uint64 segment_generation
+        +uint64 base_offset
+        +uint64 length
+    }
+    class MemberAccess {
+        +Endpoint endpoint
+        +AccessParams params
+    }
+    VSegmentTransferPlanner ..> VSegmentDescriptor : reads range
+    VSegmentTransferPlanner ..> VSegmentLayoutEntry : finds by volume ID
+    VSegmentLayoutEntry "1" *-- "1..*" VSegmentLayoutMember : ordered members
+    VSegmentLayoutMember "1" *-- "1" MemberAccess : access
+```
+
+- **Identity.** `vsegment_id` is unique across pools and never reused. `operation_id` carries the existing write identity. Stripe mapping uses the logical range and layout only.
+- **Integrity.** Compute `checksum` over the volume ID, medium, stripe size, logical capacity, mapping algorithm and version, and the ordered segment instances and ranges. Exclude runtime access parameters. Before submitting I/O, reject missing or conflicting layouts, stale segment instances and unsupported mapping versions.
+- **Addressing.** For MEM, `params` supplies `base_address`. Add the member's segment-relative `base_offset` and the offset within the member, checking bounds and overflow. For a future NoF path, `params` could supply `namespace_id` and `block_size`. Validate alignment before converting bytes to blocks.
+
+In the example, the quota for PT 512 starts at `512 × 16 MiB = 8 GiB`. B's member begins at `8 GiB + 10 MiB` within its segment. The first fragment starts another 1 MiB into that member. The planner therefore uses `base_address + 8 GiB + 11 MiB` on B. The descriptor contains no information about `y` or the quota split.
+
+### Writing the first object in V
+
+The sequence shows a successful volume creation and two outcomes for the write. The Master rechecks its authority before commit or revocation. Creation can also run in advance. In that case, the write skips the creation block.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant M as Master
+    participant V as Volume manager
+    participant E as Allocator
+    participant H as Hosts A, B, C
+    C->>M: PutStart(w, 10 MiB)
+    M->>M: Authorize, select MEM in pool 512
+    M->>V: StartPut
+    opt No existing volume fits
+        loop One extent per host
+            V->>E: AllocateExtent(6 MiB)
+            E-->>V: ExtentHandle
+        end
+        V->>V: Publish V with all three members
+    end
+    V->>V: Reserve 10 MiB in V
+    V-->>M: Reservation and layout
+    M-->>C: Descriptor and layout
+    C->>H: Write fragments in parallel
+    H-->>C: Completion results
+    alt All fragments succeeded
+        C->>M: PutEnd
+        M->>V: CommitPut
+        M-->>C: Publish and acknowledge
+    else Failure or timeout
+        C->>M: PutRevoke
+        M->>V: AbortPut
+        V->>V: Delay reuse until I/O stops
+    end
+```
+
+**Two failures have different consequences.** If C cannot supply a member, return the unpublished reservations on A and B. Never publish a two-member V. If a transfer fails after V has been published, abort only the reservation for `w`. Keep V's members and protect the logical range until outstanding I/O can no longer reach it. If publication is uncertain, reconcile the recorded outcome before reclaiming space.
+
+### Adapting the existing interfaces
+
+| Starting point in `mooncake-store` | Proposed change |
+| --- | --- |
+| `AllocationStrategy::Allocate` can return fewer replicas than requested (`include/allocation_strategy.h:187-203 @ 4c23fe21`). | Keep it for ordinary placement with a pool-scoped `AllocatorManager`. Use all-or-nothing allocation for a volume's members. |
+| `VSegmentManager` owns a `PartitionQuotaAllocator` (`include/vsegment/vsegment_manager.h:268-275 @ 4c23fe21`). | Inject the extent allocator. Keep partition lookup and validation of primary authority outside the volume manager. |
+| The descriptor and layout carry `partition_id` (`include/replica.h:216-224 @ 4c23fe21`, `include/rpc_types.h:25-48 @ 4c23fe21`). The planner compares them (`src/vsegment/vsegment_transfer.cpp:30-43 @ 4c23fe21`). | Decode old records under the old rules. Move routing for any partition-dependent RPC to its request context. Negotiate the new format separately from the SubMaster setting. Reuse the stripe calculation. |
