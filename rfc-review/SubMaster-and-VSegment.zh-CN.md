@@ -10,7 +10,7 @@ SubMaster 让多个进程分担元数据请求。VSegment 让一次 Put 或 Get 
 
 例如，客户端可能需要向另一台 Master 查询某个键的存储位置。只要卷布局没有变化，读取同一段数据时，客户端就应当访问相同主机上的相同物理区间。
 
-文末的[代码设计草案](#代码设计草案)沿用同一个例子，说明分配器、RPC 字段和写入时序。
+代码评审可以直接看[类的变更清单](#类的变更清单)、[Master 侧字段变更](#master-侧字段变更)和 [RPC 侧字段变更](#rpc-侧字段变更)。
 
 ## 资源池如何让 SubMaster 与 VSegment 解耦
 
@@ -165,6 +165,25 @@ flowchart TB
 
 M1 为 `y` 预留了 10 MiB。建卷时，怎样保证这段空间不会再分给 V？这个问题决定了谁持有分配器，也决定了交接时要恢复哪些状态。下面的类名和字段类型是接口建议，图中省略了错误类型和部分参数。
 
+### 类的变更清单
+
+以下对照 `mooncake-store` 的 `4c23fe21`。**新增**表示本方案引入新类型，**改造**表示保留已有类型并调整职责，**复用**表示沿用表中涉及的接口。字段增删以所在结构为准。图中 `interface` 标识两个新增接口，其他类型用 `new`、`adapt`、`reuse` 标注。UML 中的 `+` 和 `-` 分别表示公有和私有成员。
+
+| 变更 | 类或接口 | 在新设计中的职责 |
+| --- | --- | --- |
+| **新增接口** | `QuotaPolicy`、`ExtentAllocator` | 控制面通过前者规划各池的获配区间。卷管理模块通过后者申请连续的物理区间。 |
+| **新增类** | `ResourcePoolManager`、`ResourcePool`、`PoolAccess` | 分别负责安装配额方案、持有池内资源、向已获授权的调用方提供有生命周期限制的访问句柄。 |
+| **新增类** | `MediumAllocator` | 在同一池、同一介质上，为普通副本和卷成员提供共享占用记录的两种分配接口。 |
+| **改造** | `PartitionQuotaPlanner`、`MasterService` | 用已有规划器实现 `QuotaPolicy` 的静态切分策略。Master 进入任一分配路径前先取得选定的池。 |
+| **改造** | `VSegmentService`、`VSegmentManager`、`VSegmentStateCommitter` | 把归属查找移出卷管理器，向管理器注入分配器，持久化时校验当前权限。 |
+| **改造** | `VSegmentTransferPlanner` | 按协商的版本校验布局，根据介质选择 I/O 路径。复用条带计算逻辑。 |
+| **复用** | `PartitionRouter`、`AllocatorManager`、`AllocationStrategy`、`LogicalRangeAllocator` | 依次负责元数据路由、提供池内候选分配器、为普通副本选址、分配卷内逻辑区间。 |
+| **退出新路径** | `PartitionQuotaAllocator` | `VSegmentManager` 不再内建它。迁移期间保留旧实现。引入资源池时无需直接删除任何旧类。 |
+
+以上共新增 **4 个类、2 个接口**。新增的数据结构在下面的字段表中单列。控制面新增的资源池标识类型叫 `ResourcePoolId`。已有的 `PoolId` 标识 CacheLib 内部的池。建议新增 `Medium` 作为 MEM 或 NoF 的选择类型。卷规格中的 `required_medium` 已经存在。
+
+**直接查看字段变更** · [Master 侧](#master-侧字段变更) · [RPC 侧](#rpc-侧字段变更) · [迁移顺序](#迁移顺序)
+
 ### 每个池按介质设置分配器
 
 控制面划分容量时调用 `QuotaPolicy::Plan`。`ResourcePoolManager::Install` 对照已注册的段实例检查每个区间，发现重叠就拒绝该方案。检查通过后才允许从池中分配。一个获配区间可以覆盖整个物理段，也可以只覆盖其中一部分。建池时无需建卷。
@@ -177,14 +196,19 @@ classDiagram
         +Plan() QuotaPlan
     }
     class ResourcePoolManager {
+        <<new>>
+        -QuotaPlan plan_
         +Install(plan)
         +Acquire() PoolAccess
     }
     class ResourcePool {
-        +PoolId pool_id
+        <<new>>
+        +ResourcePoolId pool_id
         +GetAllocator(medium)
     }
     class MediumAllocator {
+        <<new>>
+        -Medium medium_
         +allocators() AllocatorManager
         +extents() ExtentAllocator
     }
@@ -193,10 +217,16 @@ classDiagram
         +medium() Medium
         +AllocateExtent(request) ExtentHandle
     }
+    class AllocatorManager {
+        <<reuse>>
+    }
     class AllocationStrategy {
+        <<reuse>>
         +Allocate()
     }
     class VSegmentManager {
+        <<adapt>>
+        -shared_ptr~ExtentAllocator~ allocator_
         +Create(profile)
         +StartPut()
         +CommitPut()
@@ -229,25 +259,62 @@ if (layout == Layout::Ordinary) {
 
 `PoolAccess` 保证访问期间选中的池仍然有效。同一池内，每种介质按需创建一个 `VSegmentManager`。创建时注入 `ExtentAllocator`。如果规格要求的 `required_medium` 与分配器的介质不匹配，卷管理模块就拒绝该请求。条带大小不同的规格可以共用这个管理器。每个卷有独立的 `LogicalRangeAllocator`。只要已有卷能放下 `w`，本次写入就无需再分配物理空间。
 
-### Master 维护哪些状态
+### Master 侧字段变更
 
-偏移和长度均以字节为单位（`uint64`）。`PoolBinding` 是一次查询的结果。Master 根据分组归属取得主节点和归属代次，根据分区取得资源池。
+#### 各类的成员变量
 
-`(segment_id, segment_generation)` 共同标识一个段实例。物理段重新注册后，即使名称相同，也不能直接替代旧卷的成员。
-
-| 记录 | 关键字段 | 约束 |
+| 所属类 | 变更 | 字段及去向 |
 | --- | --- | --- |
-| `PoolBinding` | `partition_id`（可选）、`pool_id`、`primary_id`、`route_epoch` | 默认池无需分区号。交接会改变管理权限。所有修改操作都要校验当前归属代次，包括释放空间。 |
-| `QuotaPlan` 及获配区间 | `config_generation`、`grants[]`。每项包含 `pool_id`、`medium`、段实例、`base_offset`、`length`。 | 配额方案规定每个池可以使用哪些字节。配额版本与主节点归属代次可以独立变化。 |
-| `VSegmentProfile` | `name`、`required_medium`、`member_count`、`member_extent_size`、`stripe_size`、`io_alignment` | V 需要三个 6 MiB 的 MEM 成员，条带大小为 2 MiB。成员长度必须是条带大小的整数倍。V 的每个成员可容纳三个条带。 |
-| `ExtentRequest` | `length`、`alignment`、`excluded_segments`、`excluded_hosts` | 建卷 V 时，每选定一个成员，就把所在主机加入下一次申请的排除列表。 |
-| `ExtentHandle` | `allocation_id`、段实例、`base_offset`、`length`、`reserved_length` | 句柄持有一份物理预留，只能移动。持久化时保留分配标识和完整的占用范围，包括对齐填充。 |
-| `VolumeRecord` | `vsegment_id`、`pool_id`、`profile_name`、`lifecycle`、`layout`、有序的 `member_allocation_ids[]`、`logical_state` | 分配标识与布局成员按下标一一对应。只持久化布局中的稳定字段。空卷仍然持有成员。 |
-| 卷内的 `ReservationRecord` | `operation_id`、`range.offset`、`range.length` | 分别记录待提交的写入和已提交的区间。淘汰对象后，等在途访问结束再释放对象占用的逻辑区间。 |
+| `MasterService` | **新增字段** | 新增 `pool_manager_` 作为资源池入口。保留 `segment_manager_`、`nof_segment_manager_`、`allocation_strategy_`、`vsegment_service_`。 |
+| `ResourcePoolManager` | **新增** | `plan_` 保存当前 `QuotaPlan`。`pools_` 按 `pool_id` 索引资源池。`volume_index_` 按 `vsegment_id` 查找池和介质，可从卷记录重建。 |
+| `ResourcePool` | **新增** | `pool_id`、`allocators_`、`managers_`。后两张表均按介质索引。 |
+| `PoolAccess` | **新增** | `pool_` 和 `authority_` 绑定本次请求使用的池和授权上下文。 |
+| `MediumAllocator` | **新增** | `medium_`、`grants_`、`allocators_`。申请卷成员的接口与 `allocators()` 共享物理占用记录。 |
+| `VSegmentService` | **迁出** | 将 `quota_snapshot_`、`partition_configs_`、`partition_ids_` 移出卷分配路径，由控制面提供绑定关系和获配区间。原先按分区查 `partitions_`，改为在选定池内查 `managers_`。 |
+| `VSegmentManager` | **替换** | 删除内建的 `PartitionQuotaAllocator physical_allocator_`。改为注入 `std::shared_ptr<ExtentAllocator> allocator_`，只管理选定池中一种介质的物理区间。 |
+| `VSegmentManager` | **迁出** | 把 `partition_id_`、`route_epoch_`、`owned_` 移到外层归属检查。根据 `PoolBinding` 和当前权限判定。发布、提交、释放前均须复核，后台任务也一样。 |
+| `VSegmentManager` | **迁出** | `config_generation_`、`quota_configs_` 归池规划层。`quota_bytes_` 由池统计。`capacity_bytes_` 按规格估算，共享同一空间的规格不能把估算值相加。 |
+| `VSegmentManager` | **保留** | `default_profile_`、`profiles_`、`vsegments_`、`operation_vsegments_`。保留持久化接口 `committer_`，由外层提供归属上下文。 |
+| `ManagedVSegment` | **新增字段** | 新增有序的 `member_handles`。保留 `profile_name`、`lifecycle`、`view` 和 `logical_allocator`。持久化时将运行时句柄转换为分配标识。 |
+
+#### 配置与恢复记录
+
+偏移和长度均以字节为单位（`uint64`）。`(segment_id, segment_generation)` 共同标识一个段实例。段名称相同时，代次用于区分前后两次注册。
+
+| 记录 | 字段变更 | 含义 |
+| --- | --- | --- |
+| **新增** `PoolBinding` | `partition_id`（可选）、`pool_id`、`primary_id`、`route_epoch` | 这是查询结果。分组确定主节点和归属代次，分区确定池。默认池无需分区号。 |
+| **新增** `QuotaPlan` | `config_generation`、`policy_digest`、`grants[]` | 沿用 `PartitionPhysicalQuotaSnapshot` 的配置版本和策略摘要。把 `quotas[]` 转为池的获配区间。`profile_specs` 和 `default_profile` 留给卷配置。 |
+| **新增** `QuotaGrant` | `pool_id`、`medium`、`segment_id`、`segment_generation`、`base_offset`、`length` | 每项描述一个区间。通过绑定关系将旧配额的 `partition_id` 解析到池。去掉 `profile_name`，避免两个规格各自管理同一份空闲空间。 |
+| **新增** `ExtentRequest` | `length`、`alignment`、`excluded_segments`、`excluded_hosts` | 建卷 V 时，每选定一个成员，就把所在主机加入下一次申请的排除列表。 |
+| **新增** `ExtentHandle` | `allocation_id`、`segment_id`、`segment_generation`、`base_offset`、`length`、`reserved_length` | 句柄持有一份物理预留，只能移动。记录完整的占用范围，包括对齐填充。 |
+| **新增** `VolumeRecord` | 新增 `pool_id`、有序的 `member_allocation_ids[]`。沿用 `profile_name` 和 `lifecycle`。原 `VSegmentStateSnapshot.view` 对应 `layout`，`logical_allocation` 对应 `logical_state`。 | 沿用 `vsegment_id` 作记录键，值与 `layout.vsegment_id` 一致。分配标识与成员按下标一一对应。空卷仍持有成员。 |
+| **改造** `VSegmentView` | 删除 `partition_id`。新增 `medium` 和 `mapping_version`。保留 `vsegment_id`、`mapping_algorithm`、`stripe_size`、`logical_capacity`、`members[]` 和 `checksum`。 | 持久化布局的稳定部分。校验范围随字段调整。 |
+| **改造** `PSegmentExtent` | 新增 `segment_generation`。保留 `segment_id`、`base_offset`、`length`。 | 恢复时核对原来的段实例。 |
+| **不变** `VSegmentProfile` | 保留 `name`、`required_medium`、`member_count`、`member_extent_size`、`stripe_size`、`io_alignment`、`initial_vsegment_count`。 | V 有三个 6 MiB 的 MEM 成员，每个成员容纳三个 2 MiB 条带。 |
+| **不变** `ReservationRecord` | 保留 `operation_id`、`range.offset`、`range.length`。 | 分别记录待提交的写入和已提交的区间。淘汰对象后，等在途访问结束再释放逻辑区间。 |
+
+**交接仍需保留归属信息。** 分区部署的外层交接记录继续保留 `PartitionVSegmentSnapshot.partition_id`、`route_epoch` 和 `config_generation`。恢复时，逐卷核对所在池与分区的绑定关系。默认池恢复卷时无需虚构分区号。
 
 M3 接管时先恢复各池的获配区间，再恢复普通副本和所有尚未退役的卷所占用的物理空间。各卷的逻辑状态也必须来自同一恢复点。恢复完成后才能开放分配。以空卷 V 为例，恢复后应当是 **B 上可用 0 MiB，V 内可用 18 MiB**。M1 销毁旧句柄时不得释放已交给 M3 的空间。
 
-### 哪些字段随 RPC 响应返回
+### RPC 侧字段变更
+
+**只在新版格式中删除 `partition_id`，副本描述符和卷布局均不增加 `pool_id`。** 写操作标识和响应中的布局表已经存在。
+
+| 结构 | 新增 | 删除或迁移 | 保留 |
+| --- | --- | --- | --- |
+| `VSegmentDescriptor` | 无 | 删除 `partition_id`。 | `vsegment_id`、`logical_offset`、`length`、`operation_id` |
+| `VSegmentLayoutEntry` | `medium`、`mapping_version` | 删除 `partition_id`。 | `vsegment_id`、`stripe_size`、`logical_capacity`、`mapping_algorithm`、`members[]`、`checksum` |
+| `VSegmentLayoutMember` | `segment_generation`、`access` | `endpoint` 移到 `access.endpoint`。MEM 的 `base_address` 移到 `access.params.base_address`。 | `segment_id`、`base_offset`、`length` |
+| **新增** `MemberAccess` | `endpoint`、`params` | 承接 MEM 原有的两项访问信息。 | 原来无此结构 |
+| **新增** `AccessParams` | MEM 使用 `base_address`。未来支持 NoF 时可增加 `namespace_id` 和 `block_size`。 | 根据布局中的 `medium` 选择参数类型。 | 原来无此结构 |
+| `PutStartResult`、`GetReplicaListResponse` | 顶层无新增 | 顶层无删除 | `replicas` 和 `vsegment_layouts`，每个卷仍只返回一份布局。`PutStartResult.operation_id` 也保留。 |
+| `CopyStartResponse`、`MoveStartResponse` | 顶层无新增 | 顶层无删除 | 保留 `source`、复制的 `targets` 或移动的 `target`，以及 `vsegment_layouts`。嵌套的传输结构按上表调整。 |
+
+卷 ID、写操作 ID、段 ID 和端点仍用字符串表示。这里的 `segment_id` 与 Store 其他位置使用的整数 `SegmentId` 是两种类型。`mapping_version` 标识条带映射版本，RPC 格式版本另行协商。
+
+#### 新版 RPC 类图
 
 每份副本返回一条描述符。同一次响应中，每个卷只返回一份布局。下图列出新版格式的建议字段。`MemberAccess` 随成员返回，访问位置刷新时无需改变卷布局。
 
@@ -255,37 +322,42 @@ M3 接管时先恢复各池的获配区间，再恢复普通副本和所有尚�
 classDiagram
     direction TB
     class VSegmentTransferPlanner {
+        <<adapt>>
         +Plan(replica, slices, layouts) VSegmentTransferPlan
     }
     class VSegmentDescriptor {
-        +VolumeId vsegment_id
+        <<adapt>>
+        +string vsegment_id
         +uint64 logical_offset
         +uint64 length
-        +OperationId operation_id
+        +string operation_id
     }
     class VSegmentLayoutEntry {
-        +VolumeId vsegment_id
+        <<adapt>>
+        +string vsegment_id
         +Medium medium
         +uint64 stripe_size
         +uint64 logical_capacity
-        +MappingAlgorithm mapping_algorithm
+        +uint32 mapping_algorithm
         +uint32 mapping_version
         +uint32 checksum
     }
     class VSegmentLayoutMember {
-        +SegmentId segment_id
+        <<adapt>>
+        +string segment_id
         +uint64 segment_generation
         +uint64 base_offset
         +uint64 length
     }
     class MemberAccess {
-        +Endpoint endpoint
+        <<new>>
+        +string endpoint
         +AccessParams params
     }
     VSegmentTransferPlanner ..> VSegmentDescriptor : 读取范围
     VSegmentTransferPlanner ..> VSegmentLayoutEntry : 按卷 ID 查找
-    VSegmentLayoutEntry "1" *-- "1..*" VSegmentLayoutMember : 有序成员
-    VSegmentLayoutMember "1" *-- "1" MemberAccess : 访问位置
+    VSegmentLayoutEntry "1" *-- "1..*" VSegmentLayoutMember : members
+    VSegmentLayoutMember "1" *-- "1" MemberAccess : access
 ```
 
 - **标识。** `vsegment_id` 跨池唯一，永不复用。`operation_id` 沿用已有的写操作标识。计算条带位置只使用逻辑范围和卷布局。
@@ -333,10 +405,23 @@ sequenceDiagram
 
 **两种失败，回收的空间不同。** 如果 C 无法提供成员，就归还 A、B 上尚未发布的预留区间，不能把只有两个成员的 V 发布出去。如果 V 已经发布，随后某个片段写入失败，只撤销 `w` 的逻辑预留。V 仍持有全部成员。等在途 I/O 无法再触及这段空间后，才能复用逻辑区间。如果无法确定是否已发布，先核对持久化记录，再决定是否回收。
 
-### 如何从现有接口演进
+### 迁移顺序
 
-| `mooncake-store` 中的现有实现 | 建议改动 |
+1. **先统一物理分配。** 导入存活的普通副本和所有卷成员的占用，再开放新分配路径。普通分配策略可以返回少于请求数的副本，建卷必须拿齐全部成员才能发布。
+2. **先迁移归属检查，再删字段。** 提交、撤销、释放和布局查询改用 Master 的卷索引。只有操作标识时，先从预留记录中找回卷 ID。依赖分区路由的 RPC 从请求上下文获取路由信息。外层交接记录保留分区身份和权限。旧记录无法确定所属池或核实段实例时，受影响的区间暂不开放分配。
+3. **按读端能力启用新格式。** 旧记录保留原序列化方式、分区号比对和校验和算法。新版描述符、布局、快照和日志同步定义编码版本。不能把旧客户端无法解析的布局发给它。协议版本与 SubMaster 开关无关。
+
+**代码依据** · 路径相对于 `mooncake-store/`。
+
+| 基线定义 | 位置 |
 | --- | --- |
-| `AllocationStrategy::Allocate` 返回的副本数可以少于请求数（`include/allocation_strategy.h:187-203 @ 4c23fe21`）。 | 普通副本继续沿用该策略，传入限于当前池的 `AllocatorManager`。建卷时必须取得全部成员。 |
-| `VSegmentManager` 持有 `PartitionQuotaAllocator`（`include/vsegment/vsegment_manager.h:268-275 @ 4c23fe21`）。 | 改为注入物理区间分配器。分区查找和主节点权限校验由卷管理模块的调用方负责。 |
-| 副本描述符和布局都包含 `partition_id`（`include/replica.h:216-224 @ 4c23fe21`、`include/rpc_types.h:25-48 @ 4c23fe21`）。传输规划器比较两者是否一致（`src/vsegment/vsegment_transfer.cpp:30-43 @ 4c23fe21`）。 | 旧记录仍按原规则解码。依赖分区路由的 RPC 将路由信息放入请求上下文。独立协商新格式，协议版本与 SubMaster 开关无关。复用现有条带计算逻辑。 |
+| 标识类型 | `include/allocator.h:14-15 @ 4c23fe21`、`include/types.h:187-195 @ 4c23fe21` |
+| 路由与普通分配 | `include/partition/partition_router.h:25-44 @ 4c23fe21`、`include/allocation_strategy.h:187-203 @ 4c23fe21`、`src/master_service.cpp:8094-8104 @ 4c23fe21` |
+| Master 的依赖 | `include/master_service.h:2553 @ 4c23fe21`、`include/master_service.h:2912-2916 @ 4c23fe21` |
+| 配额规划、卷规格与布局 | `include/vsegment/partition_quota_planner.h:71-81 @ 4c23fe21`、`include/vsegment/vsegment.h:18-41 @ 4c23fe21`、`include/vsegment/vsegment.h:79-109 @ 4c23fe21` |
+| 成员分配与统计 | `include/vsegment/vsegment.h:165-203 @ 4c23fe21`、`src/vsegment/vsegment_manager.cpp:330-352 @ 4c23fe21`、`src/vsegment/vsegment_manager.cpp:1153-1182 @ 4c23fe21` |
+| 卷管理与恢复状态 | `include/vsegment/vsegment_manager.h:19-37 @ 4c23fe21`、`include/vsegment/vsegment_manager.h:244-249 @ 4c23fe21`、`include/vsegment/vsegment_manager.h:268-286 @ 4c23fe21` |
+| 持久化与逻辑区间 | `include/vsegment/vsegment_manager.h:53-92 @ 4c23fe21`、`include/vsegment/vsegment_runtime.h:37-41 @ 4c23fe21`、`include/vsegment/vsegment_runtime.h:69-100 @ 4c23fe21` |
+| 卷查找与释放 | `include/vsegment/vsegment_service.h:106-122 @ 4c23fe21`、`src/vsegment/vsegment_service.cpp:391-450 @ 4c23fe21` |
+| 传输记录与 RPC 响应 | `include/replica.h:216-224 @ 4c23fe21`、`include/rpc_types.h:25-48 @ 4c23fe21`、`include/rpc_types.h:73-103 @ 4c23fe21`、`include/rpc_types.h:215-244 @ 4c23fe21` |
+| 布局构造与校验 | `src/master_service.cpp:7393-7406 @ 4c23fe21`、`src/vsegment/vsegment.cpp:273-296 @ 4c23fe21`、`src/vsegment/vsegment_transfer.cpp:15-48 @ 4c23fe21` |
