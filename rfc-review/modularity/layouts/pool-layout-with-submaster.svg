@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 888" width="1440" height="888" role="img" aria-labelledby="title desc" font-family="Segoe UI, Arial, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
-<title id="title">SubMasters  ·  Striped replica</title>
-<desc id="desc">M1 serves both partitions. Their two pools have disjoint ranges. PT 512 selects the green pool. The striped replica of w uses VSegment 1. Its members lie on A, B and C within one pool.</desc>
+<title id="title">SubMasters  ·  VSegment on</title>
+<desc id="desc">M1 serves both partitions. Their two pools have disjoint ranges. PT 512 selects the green pool. The replica of w uses VSegment 1. Its members lie on A, B and C within one pool.</desc>
 <rect x="0" y="0" width="1440" height="888" rx="0" fill="#FFFFFF" stroke="none" stroke-width="0" />
 <g id="heading">
-<text x="36" y="57" text-anchor="start" font-size="36" font-weight="700" fill="#132C44" >SubMasters  ·  Striped replica</text>
+<text x="36" y="57" text-anchor="start" font-size="36" font-weight="700" fill="#132C44" >SubMasters  ·  VSegment on</text>
 <rect x="987" y="34" width="23" height="23" rx="5" fill="#D5F3E9" stroke="#108671" stroke-width="2" />
 <text x="1022" y="54" text-anchor="start" font-size="21" font-weight="700" fill="#006B57" >Selected pool</text>
 <rect x="1190" y="34" width="23" height="23" rx="5" fill="#FFCF73" stroke="#BA690C" stroke-width="2" />

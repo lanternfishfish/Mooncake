@@ -54,7 +54,7 @@
     <rect class="striped" width="480" height="52"/>
     <rect class="logical" x="480" width="384" height="52"/>
     <path d="M480 0v52" class="seam"/>
-    <text x="240" y="34" class="cell white">w 的条带化副本 · 10 MiB</text>
+    <text x="240" y="34" class="cell white">w 的副本 · 10 MiB</text>
     <text x="672" y="34" class="cell green">V 内空闲 8 MiB</text>
   </g>
   <g transform="translate(170 397)">

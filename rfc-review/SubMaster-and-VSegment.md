@@ -25,32 +25,27 @@ classDiagram
         pool_id
         granted_ranges
     }
-    class OrdinaryReplica {
-        physical_extent
-    }
     class VSegment {
         vsegment_id
         medium
         stripe_size
         ordered_members
     }
-    class StripedReplica {
-        vsegment_id
-        logical_offset
-        length
+    class Replica {
+        +type() ReplicaType
     }
     KVPartition "1..*" --> "1" PartitionGroup : routes through
     KVPartition "0..1" --> "1" ResourcePool : selects
-    ResourcePool "1" --> "0..*" OrdinaryReplica : one extent each
+    ResourcePool "0..1" --> "0..*" Replica : MEMORY · physical extent
     ResourcePool "1" --> "0..*" VSegment : N extents each
-    VSegment "1" --> "0..*" StripedReplica : one logical range each
+    VSegment "0..1" --> "0..*" Replica : VSEGMENT · logical range
 ```
 
 An **extent** is a contiguous range identified by a segment instance, a starting offset and a length. The arrows describe placement relationships.
 
 - **Partition and group.** In a partitioned deployment, each KV partition has one pool. Several partitions can share a primary while retaining separate pools. A single Master can use a default pool with no partition map.
 - **Pool and volume.** A pool can serve ordinary replicas before any volume exists. A VSegment reserves an ordered set of extents from one pool. It belongs to a partition only through that pool.
-- **Replica.** An ordinary replica occupies one physical extent. A striped replica occupies one logical range in a VSegment. Many replicas can share a volume, and the volume can outlive all of them.
+- **Replica.** Each `Replica` in this example follows one of two paths. `ReplicaType::MEMORY` uses a physical extent directly. `ReplicaType::VSEGMENT` uses a logical range in a volume, even when all members are in memory. A volume can outlive its last replica.
 
 ## How quota policy affects volume creation
 
@@ -76,13 +71,13 @@ Take the SubMaster RFC's 1,024 partitions. Keys `y` and `w` both map to PT 512 i
 
 1. M1 reserves the first 10 MiB of the pool's 16 MiB range on B for an ordinary replica of `y`.
 2. To build volume V, M1 reserves 6 MiB on each of A, B and C. V now provides 18 MiB of logical space with 2 MiB stripes.
-3. A striped replica of `w` uses the first 10 MiB of V. Further writes can reuse the remaining 8 MiB without another physical allocation.
+3. The replica of `w` occupies the first 10 MiB of V. Further writes can reuse the remaining 8 MiB without another physical allocation.
 
 ![PT 512 keeps 10 MiB free on A and C and none on B. Removing w restores all 18 MiB inside V while the three 6 MiB members remain reserved.](modularity/pool-and-volume.svg)
 
 **After evicting `w`, can M1 place a new 6 MiB ordinary replica on B?** No. Once outstanding transfers finish, V has 18 MiB free, but B has 0 MiB free in the pool. The upper and lower bars describe the same bytes at different levels.
 
-This is the trade-off in keeping volumes for reuse. Subsequent striped writes avoid acquiring new members, but ordinary replicas cannot use those extents until V retires. The pool can add volumes as demand grows.
+This is the trade-off in keeping volumes for reuse. Subsequent writes to V avoid acquiring new members, but ordinary replicas cannot use those extents until V retires. The pool can add volumes as demand grows.
 
 ## What survives a handoff?
 
@@ -94,12 +89,12 @@ Restoring the key index alone would recover `y` and miss V entirely. M3 must als
 
 ### With a live replica
 
-Keep `w` in V and repeat the handoff. The client uses the volume ID to match each replica descriptor to its layout. M3 supplies the same mapping as M1.
+Keep `w` in V and repeat the handoff. On the Master, `VSegmentReplicaData` holds the `VSegmentDescriptor` for `w`. The client matches that descriptor to the layout by volume ID. M3 returns the same mapping as M1.
 
 | Record | What the client needs for `w` |
 | --- | --- |
-| Replica descriptor | `vsegment_id` = V, `logical_offset` = 0, `length` = 10 MiB |
-| Volume layout, shared by replicas on V | Medium MEM, stripe size 2 MiB, mapping version and ordered members A, B, C. Each member identifies a segment instance and its physical extent. |
+| `VSegmentDescriptor` | `vsegment_id` = V, `logical_offset` = 0, `length` = 10 MiB |
+| `VSegmentLayoutEntry`, shared by replicas on V | Medium MEM, stripe size 2 MiB, mapping version and ordered members A, B, C. Each member identifies a segment instance and its physical extent. |
 
 The client reads `[3, 7)` MiB of `w`. The stripes rotate across A, B and C. The read starts halfway through B's first stripe and ends halfway through A's second stripe.
 
@@ -132,7 +127,7 @@ Existing records still need their original decoding and validation rules. Select
 
 Read down a column to change metadata routing. Read across a row to change replica placement. Enabling VSegment still allows ordinary replicas.
 
-| Metadata service | Ordinary replica of `y` | Striped replica of `w` |
+| Metadata service | `y` (`MEMORY`) | `w` (`VSEGMENT`) |
 | --- | --- | --- |
 | Single Master | One extent in the default pool | A volume in the default pool |
 | SubMasters | One extent in the partition pool | A volume in the partition pool |

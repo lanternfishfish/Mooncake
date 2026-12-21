@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 552" width="1080" height="552" role="img" aria-labelledby="title desc">
   <title id="title">One partition pool and one VSegment before and after eviction</title>
-  <desc id="desc">Each host contributes 16 MiB. A and C each have 10 MiB unassigned, B holds the 10 MiB ordinary replica y, and volume V reserves 6 MiB on every host. V holds a 10 MiB striped replica w. Safely evicting w leaves V empty, with its three members still reserved.</desc>
+  <desc id="desc">Each host contributes 16 MiB. A and C each have 10 MiB unassigned, B holds the 10 MiB ordinary replica y, and volume V reserves 6 MiB on every host. The replica of w occupies 10 MiB in V. Safely evicting w leaves V empty, with its three members still reserved.</desc>
   <style>
     text { font-family: "Segoe UI", Arial, sans-serif; fill: #17354d; font-size: 20px; }
     .title { font-size: 25px; font-weight: 700; }
@@ -54,7 +54,7 @@
     <rect class="striped" width="480" height="52"/>
     <rect class="logical" x="480" width="384" height="52"/>
     <path d="M480 0v52" class="seam"/>
-    <text x="240" y="34" class="cell white">Striped replica w · 10 MiB</text>
+    <text x="240" y="34" class="cell white">Replica of w · 10 MiB</text>
     <text x="672" y="34" class="cell green">8 MiB free in V</text>
   </g>
   <g transform="translate(170 397)">

@@ -27,32 +27,27 @@ classDiagram
         pool_id
         granted_ranges
     }
-    class OrdinaryReplica {
-        physical_extent
-    }
     class VSegment {
         vsegment_id
         medium
         stripe_size
         ordered_members
     }
-    class StripedReplica {
-        vsegment_id
-        logical_offset
-        length
+    class Replica {
+        +type() ReplicaType
     }
     KVPartition "1..*" --> "1" PartitionGroup : 按组找主节点
     KVPartition "0..1" --> "1" ResourcePool : 按分区选池
-    ResourcePool "1" --> "0..*" OrdinaryReplica : 每份占一个物理区间
+    ResourcePool "0..1" --> "0..*" Replica : MEMORY · 物理区间
     ResourcePool "1" --> "0..*" VSegment : 每卷占 N 个物理区间
-    VSegment "1" --> "0..*" StripedReplica : 每份占一个逻辑区间
+    VSegment "0..1" --> "0..*" Replica : VSEGMENT · 逻辑区间
 ```
 
 图中的箭头表示数据放置关系。一个**物理区间（extent）**是物理段内的一段连续空间，由段实例、起始偏移和长度确定。
 
 - **分区与分组。** 启用分区时，每个 KV 分区对应一个池。多个分区可以共用一个主节点，各自保留独立的池。单 Master 可以直接使用默认池，无需分区映射表。
 - **池与卷。** 池中还没有卷时，就可以分配普通副本。一个 VSegment 从同一个池中取得一组有序的物理区间作为成员。卷通过池归属于分区。
-- **副本。** 普通副本直接占用一个物理区间。条带化副本占用卷内的一个逻辑区间。一个卷可以容纳多份副本，最后一份副本被淘汰后，卷仍可保留。
+- **副本。** 图中的每份 `Replica` 只走一条路径。直接占用物理内存区间时，类型为 `ReplicaType::MEMORY`。占用卷内逻辑区间时，类型为 `ReplicaType::VSEGMENT`，即使卷的成员全部来自内存也一样。最后一份副本被淘汰后，卷仍可保留。
 
 ## 配额策略如何影响建卷
 
@@ -78,13 +73,13 @@ classDiagram
 
 1. 在 B 上分给 PT 512 的 16 MiB 中，M1 用前 10 MiB 存放 `y` 的普通副本。
 2. M1 从 A、B、C 各取 6 MiB 建卷 V。卷内有 18 MiB 逻辑空间，条带大小为 2 MiB。
-3. `w` 的条带化副本占用 V 内的前 10 MiB。后续写入可以继续使用剩余的 8 MiB，无需再分配物理空间。
+3. `w` 的副本占用 V 内的前 10 MiB。后续写入可以继续使用剩余的 8 MiB，无需再分配物理空间。
 
 ![PT 512 在 A 和 C 上各有 10 MiB 空闲空间，B 上已无空闲空间。回收 w 后，V 内的 18 MiB 全部可用，三个 6 MiB 的成员仍由卷持有。](zh-CN/pool-and-volume.svg)
 
 **淘汰 `w` 后，M1 能在 B 上再放一个 6 MiB 的普通副本吗？** 不能。等在途传输结束后，V 内有 18 MiB 空闲，但池在 B 上的空闲空间仍为 0 MiB。图中上下两部分从不同层次描述同一批字节。
 
-保留卷的好处是下一次条带化写入可以直接复用它，代价是普通副本要等卷退役才能使用这些物理区间。因此，池可以根据需求逐步建卷。
+保留卷的好处是下一次写入可以直接复用它，代价是普通副本要等卷退役才能使用这些物理区间。因此，池可以根据需求逐步建卷。
 
 ## 主节点交接时，什么必须保持不变？
 
@@ -96,12 +91,12 @@ classDiagram
 
 ### 卷里仍有副本时
 
-这次保留 `w` 再做交接。客户端通过卷 ID 把每份副本描述符与对应的布局关联起来。M3 返回的映射与 M1 相同。
+这次保留 `w` 再做交接。Master 通过 `VSegmentReplicaData` 保存 `w` 的副本描述符 `VSegmentDescriptor`。客户端通过卷 ID 将描述符和布局关联起来。M3 返回的映射与 M1 相同。
 
 | 记录 | 客户端读取 `w` 需要的信息 |
 | --- | --- |
-| 副本描述符 | `vsegment_id` = V，`logical_offset` = 0，`length` = 10 MiB |
-| 卷布局，同卷副本共享 | 介质 MEM、条带大小 2 MiB、映射版本和按 A、B、C 排列的成员。每个成员指明段实例及其占用的物理区间。 |
+| `VSegmentDescriptor` | `vsegment_id` = V，`logical_offset` = 0，`length` = 10 MiB |
+| `VSegmentLayoutEntry`，同卷副本共享 | 介质 MEM、条带大小 2 MiB、映射版本和按 A、B、C 排列的成员。每个成员指明段实例及其占用的物理区间。 |
 
 客户端读取 `w` 的 `[3, 7)` MiB。条带按 A、B、C 的顺序轮转。这次读取从 B 上第一个条带的中点开始，到 A 上第二个条带的中点结束。
 
@@ -134,7 +129,7 @@ B 上的卷成员紧接在 `y` 之后。客户端只需在布局给出的成员�
 
 纵向看同一列，变化的是元数据路由。横向看同一行，变化的是副本布局。启用 VSegment 后，池仍可分配普通副本。
 
-| 元数据服务 | `y` 的普通副本 | `w` 的条带化副本 |
+| 元数据服务 | `y`（`MEMORY`） | `w`（`VSEGMENT`） |
 | --- | --- | --- |
 | 单 Master | 默认池中的一个物理区间 | 默认池中的卷 |
 | 多个 SubMaster | 分区池中的一个物理区间 | 分区池中的卷 |
