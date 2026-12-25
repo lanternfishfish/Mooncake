@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="676" viewBox="0 0 1200 676" role="img">
+<title>Stripe mapping and range reads</title>
+<style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<rect x="1" y="1" width="1198" height="674" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="13"/><rect x="23" y="20" width="56" height="41" fill="#142e45" stroke="#142e45" stroke-width="1.5" rx="7"/>
+<text x="51" y="48" font-size="22" fill="#fff" font-weight="600" text-anchor="middle">03</text>
+<text x="97" y="50" font-size="27" fill="#142e45" font-weight="700" text-anchor="start">From one logical range to three physical ranges</text>
+<text x="45" y="106" font-size="20" fill="#142e45" font-weight="650" text-anchor="start">VSegment 2   /   First 18 MiB of 192 MiB</text>
+<text x="1151" y="106" font-size="19" fill="#4a6376" font-weight="600" text-anchor="end">Stripe size   2 MiB</text>
+<text x="60" y="144" font-size="17" fill="#4a6376" font-weight="600" text-anchor="middle">0</text>
+<path d="M60 150L60 159" fill="none" stroke="#4a6376" stroke-width="2"/>
+<rect x="61" y="162" width="118" height="43" fill="#dbeaff" stroke="#185fa6" stroke-width="1.5" rx="4"/>
+<text x="120" y="191" font-size="20" fill="#185fa6" font-weight="600" text-anchor="middle">m0</text>
+<text x="180" y="144" font-size="17" fill="#4a6376" font-weight="600" text-anchor="middle">2</text>
+<path d="M180 150L180 159" fill="none" stroke="#4a6376" stroke-width="2"/>
+<rect x="181" y="162" width="118" height="43" fill="#ccf1e7" stroke="#037964" stroke-width="1.5" rx="4"/>
+<text x="240" y="191" font-size="20" fill="#037964" font-weight="600" text-anchor="middle">m1</text>
+<text x="300" y="144" font-size="17" fill="#4a6376" font-weight="600" text-anchor="middle">4</text>
+<path d="M300 150L300 159" fill="none" stroke="#4a6376" stroke-width="2"/>
+<rect x="301" y="162" width="118" height="43" fill="#ffebc7" stroke="#a95a0e" stroke-width="1.5" rx="4"/>
+<text x="360" y="191" font-size="20" fill="#a95a0e" font-weight="600" text-anchor="middle">m2</text>
+<text x="420" y="144" font-size="17" fill="#4a6376" font-weight="600" text-anchor="middle">6</text>
+<path d="M420 150L420 159" fill="none" stroke="#4a6376" stroke-width="2"/>
+<rect x="421" y="162" width="118" height="43" fill="#dbeaff" stroke="#185fa6" stroke-width="1.5" rx="4"/>
+<text x="480" y="191" font-size="20" fill="#185fa6" font-weight="600" text-anchor="middle">m0</text>
+<text x="540" y="144" font-size="17" fill="#4a6376" font-weight="600" text-anchor="middle">8</text>
+<path d="M540 150L540 159" fill="none" stroke="#4a6376" stroke-width="2"/>
+<rect x="541" y="162" width="118" height="43" fill="#ccf1e7" stroke="#037964" stroke-width="1.5" rx="4"/>
+<text x="600" y="191" font-size="20" fill="#037964" font-weight="600" text-anchor="middle">m1</text>
+<text x="660" y="144" font-size="17" fill="#4a6376" font-weight="600" text-anchor="middle">10</text>
+<path d="M660 150L660 159" fill="none" stroke="#4a6376" stroke-width="2"/>
+<rect x="661" y="162" width="118" height="43" fill="#ffebc7" stroke="#a95a0e" stroke-width="1.5" rx="4"/>
+<text x="720" y="191" font-size="20" fill="#a95a0e" font-weight="600" text-anchor="middle">m2</text>
+<text x="780" y="144" font-size="17" fill="#4a6376" font-weight="600" text-anchor="middle">12</text>
+<path d="M780 150L780 159" fill="none" stroke="#4a6376" stroke-width="2"/>
+<rect x="781" y="162" width="118" height="43" fill="#dbeaff" stroke="#185fa6" stroke-width="1.5" rx="4"/>
+<text x="840" y="191" font-size="20" fill="#185fa6" font-weight="600" text-anchor="middle">m0</text>
+<text x="900" y="144" font-size="17" fill="#4a6376" font-weight="600" text-anchor="middle">14</text>
+<path d="M900 150L900 159" fill="none" stroke="#4a6376" stroke-width="2"/>
+<rect x="901" y="162" width="118" height="43" fill="#ccf1e7" stroke="#037964" stroke-width="1.5" rx="4"/>
+<text x="960" y="191" font-size="20" fill="#037964" font-weight="600" text-anchor="middle">m1</text>
+<text x="1020" y="144" font-size="17" fill="#4a6376" font-weight="600" text-anchor="middle">16</text>
+<path d="M1020 150L1020 159" fill="none" stroke="#4a6376" stroke-width="2"/>
+<rect x="1021" y="162" width="118" height="43" fill="#ffebc7" stroke="#a95a0e" stroke-width="1.5" rx="4"/>
+<text x="1080" y="191" font-size="20" fill="#a95a0e" font-weight="600" text-anchor="middle">m2</text>
+<text x="1140" y="144" font-size="17" fill="#4a6376" font-weight="600" text-anchor="middle">18</text>
+<path d="M1140 150L1140 159" fill="none" stroke="#4a6376" stroke-width="2"/>
+<rect x="240" y="216" width="600" height="44" fill="#142e45" stroke="#142e45" stroke-width="1.5" rx="4"/>
+<text x="540" y="245" font-size="20" fill="#fff" font-weight="600" text-anchor="middle">Value (10 MiB)</text>
+<path d="M240 261L240 278" fill="none" stroke="#4a6376" stroke-width="2"/>
+<path d="M840 261L840 278" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="240" y="302" font-size="18" fill="#142e45" font-weight="600" text-anchor="middle">3 MiB</text>
+<text x="840" y="302" font-size="18" fill="#142e45" font-weight="600" text-anchor="middle">13 MiB</text>
+<path d="M540 312L540 346" fill="none" stroke="#4a6376" stroke-width="2.6"/><path fill="#4a6376" d="M533 344h14l-7 10z"/>
+<text x="32" y="385" font-size="21" fill="#142e45" font-weight="700" text-anchor="start">Physical placement   /   Offsets from the start of each member</text>
+<rect x="32" y="404" width="366" height="179" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="215" y="435" font-size="21" fill="#185fa6" font-weight="600" text-anchor="middle">m0 (host A)</text>
+<rect x="53" y="453" width="324" height="40" fill="#edf4f8" stroke="#b6cbdc" stroke-width="1.5" rx="4"/>
+<rect x="161" y="453" width="162" height="40" fill="#185fa6" stroke="#185fa6" stroke-width="1.5" rx="4"/>
+<text x="242" y="480" font-size="18" fill="#fff" font-weight="600" text-anchor="middle">3 MiB</text>
+<path d="M53 496L53 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="53" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">0</text>
+<path d="M107 496L107 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="107" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">1</text>
+<path d="M161 496L161 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="161" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">2</text>
+<path d="M215 496L215 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="215" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">3</text>
+<path d="M269 496L269 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="269" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">4</text>
+<path d="M323 496L323 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="323" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">5</text>
+<path d="M377 496L377 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="377" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">6</text>
+<text x="215" y="561" font-size="18" fill="#185fa6" font-weight="600" text-anchor="middle">Offsets [2, 5) MiB</text>
+<rect x="417" y="404" width="366" height="179" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="600" y="435" font-size="21" fill="#037964" font-weight="600" text-anchor="middle">m1 (host B)</text>
+<rect x="438" y="453" width="324" height="40" fill="#edf4f8" stroke="#b6cbdc" stroke-width="1.5" rx="4"/>
+<rect x="492" y="453" width="162" height="40" fill="#037964" stroke="#037964" stroke-width="1.5" rx="4"/>
+<text x="573" y="480" font-size="18" fill="#fff" font-weight="600" text-anchor="middle">3 MiB</text>
+<path d="M438 496L438 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="438" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">0</text>
+<path d="M492 496L492 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="492" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">1</text>
+<path d="M546 496L546 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="546" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">2</text>
+<path d="M600 496L600 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="600" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">3</text>
+<path d="M654 496L654 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="654" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">4</text>
+<path d="M708 496L708 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="708" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">5</text>
+<path d="M762 496L762 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="762" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">6</text>
+<text x="600" y="561" font-size="18" fill="#037964" font-weight="600" text-anchor="middle">Offsets [1, 4) MiB</text>
+<rect x="802" y="404" width="366" height="179" fill="#fff" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="985" y="435" font-size="21" fill="#a95a0e" font-weight="600" text-anchor="middle">m2 (host C)</text>
+<rect x="823" y="453" width="324" height="40" fill="#edf4f8" stroke="#b6cbdc" stroke-width="1.5" rx="4"/>
+<rect x="823" y="453" width="216" height="40" fill="#a95a0e" stroke="#a95a0e" stroke-width="1.5" rx="4"/>
+<text x="931" y="480" font-size="18" fill="#fff" font-weight="600" text-anchor="middle">4 MiB</text>
+<path d="M823 496L823 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="823" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">0</text>
+<path d="M877 496L877 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="877" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">1</text>
+<path d="M931 496L931 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="931" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">2</text>
+<path d="M985 496L985 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="985" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">3</text>
+<path d="M1039 496L1039 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="1039" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">4</text>
+<path d="M1093 496L1093 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="1093" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">5</text>
+<path d="M1147 496L1147 503" fill="none" stroke="#4a6376" stroke-width="2"/>
+<text x="1147" y="525" font-size="16" fill="#4a6376" font-weight="600" text-anchor="middle">6</text>
+<text x="985" y="561" font-size="18" fill="#a95a0e" font-weight="600" text-anchor="middle">Offsets [0, 4) MiB</text>
+<rect x="30" y="605" width="1140" height="49" fill="#edf4f8" stroke="#b6cbdc" stroke-width="1.5" rx="7"/>
+<text x="600" y="637" font-size="19" fill="#142e45" font-weight="600" text-anchor="middle">Read value [4, 8) MiB    →    VS2 [7, 11) MiB    →    m0 [3, 4)   +   m1 [2, 4)   +   m2 [2, 3)</text>
+</svg>
