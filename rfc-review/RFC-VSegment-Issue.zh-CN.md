@@ -1,247 +1,272 @@
-# [RFC]: [Store] 通过 VSegment 条带化实现单份副本的并行读写（中文审阅版）
+# [RFC]: [SubMaster] 通过 VSegment 条带化实现单份内存副本的并行读写（中文审阅版）
 
-> 本文是[英文 RFC](RFC-VSegment-Issue.md) 的中文审阅版，章节编号与图号保持一致。设计以英文稿为准。第 13 节列出验证计划和待讨论问题。
+> 本文是 [SubMaster 英文 RFC #68](https://github.com/LinQuickDev/Mooncake/issues/68) 的子 RFC。父 RFC 的中文审阅版见 [#69](https://github.com/LinQuickDev/Mooncake/issues/69)。本文与[子 RFC 英文稿](RFC-VSegment-Issue.md)的章节和图号一致，设计以英文稿为准。
 
 ### 提案概要
 
-- **状态**　草案，待评审。
-- **目标仓库**　`kvcache-ai/Mooncake`。涉及 C++ `mooncake-store` 的副本放置、元数据响应和客户端传输提交。
-- **本期设计**　增加可选的条带化放置方式，让一份内存副本分布在多台主机上。先支持单 Master 部署，沿用现有 Put 和 Get 接口。第 9 节说明如何与 SubMaster 配合。
-- **相关工作**　[分区元数据平面与 VSegment 条带化 #5446](https://github.com/kvcache-ai/Mooncake/issues/5446) · [SubMaster 提案 LinQuickDev/Mooncake#68](https://github.com/LinQuickDev/Mooncake/issues/68)。
+- **状态**　草案，拟提交 `kvcache-ai/Mooncake` 讨论。
+- **范围**　说明 SubMaster 内的 VSegment 子模块如何将一份内存副本放置在多个 Mooncake Store 实例上，以及 C++ 客户端如何并行读写这份副本。
+- **依赖**　分区归属、路由、请求准入、元数据复制和恢复沿用父 RFC 的设计。对外保留现有 Put 和 Get 接口。
+- **评审重点**　副本如何分配，主节点返回哪些描述信息，条带如何映射到物理段，以及主节点交接时需要保留哪些状态。
 
 ## 1. 概述
 
-本提案引入 **VSegment**，让一次 Put 或 Get 能够聚合多台存储主机的带宽。VSegment 将不同主机上等长的物理区间组织成一个逻辑段。这个逻辑段按固定大小划分为条带，条带轮流映射到各个物理区间。
+分区的主节点负责决定每份副本的存放位置。借助 **VSegment**，主节点可以为一份副本分配一段连续的逻辑空间，底层的物理内存来自多台主机。客户端根据主节点返回的布局，并行传输这份副本的不同部分。
 
-- **Master** 创建 VSegment 时一次性预留这些物理区间。随后，每份副本只需分配一段连续的逻辑区间，多份副本可以共用同一份布局。
-- **客户端** 根据副本描述符和 VSegment 布局拆分 Put 或 Get 请求。Transfer Engine 直接在客户端与各存储主机之间传输数据。
-- **资源池** 限定 Master 可预留的物理区间。单 Master 使用一个默认池即可。启用分区后，每个分区绑定一个池，客户端沿用同一套数据传输协议。
+VSegment 是 SubMaster 的子模块。键所属的分区决定了哪个 SubMaster 有权分配空间、可从哪些已注册的 Segment 分配，以及备节点要恢复哪些分配记录。Transfer Engine 在客户端和各 Store 之间直接传输对象数据。
 
-本提案首期仅涉及内存副本的条带化，其他存储介质暂不纳入本次设计范围。条带化保留原有副本数，不提供纠删码或故障修复能力。启用 VSegment 无需引入新的 Master 角色、分区表或协调服务。
+本提案首期仅涉及内存副本的条带化。条带化保留原有副本数，不增加冗余。其他存储介质、纠删码和故障修复不在本次设计范围内。
 
 ## 2. 动机
 
-目前，Mooncake Store 将每份内存副本存放在一个物理段内。读写这份副本时，所有数据都由同一台存储主机收发。即使其他主机还有空闲带宽，这台主机的带宽仍可能成为大对象读写的瓶颈。
+目前，Mooncake Store 将每份普通内存副本存放在一个物理段内。读写这份副本时，所有数据都由同一台存储主机收发。即使其他主机还有空闲带宽，这台主机的带宽仍可能成为大对象读写的瓶颈。
 
 我们的目标是让一次 Put 或 Get 能够聚合多台存储主机的带宽，在不增加副本数的情况下缩短大对象的读写时间。
 
 ## 3. 术语
 
-| 术语 | 含义 |
+| 术语 | 本文中的含义 |
 | --- | --- |
-| 物理段（psegment） | 客户端挂载到 Mooncake Store 的内存段（`Segment`）。 |
-| 物理区间（extent） | 物理段内的一段连续空间，由物理段实例、起始偏移和长度标识。 |
-| 资源池（pool） | 分配器可以使用的存储资源。一个池可以包含整个物理段，也可以只包含段内的部分区间。 |
-| VSegment | 由同一资源池内一组有序、等长的物理区间组成的逻辑地址空间。 |
-| 布局（layout） | 从逻辑偏移到物理区间的映射，由成员列表、条带大小和映射版本共同决定。 |
-| 成员（member） | 这组物理区间中的一项。成员从 0 开始编号，编号决定该成员承载哪些条带。 |
-| 条带（stripe） | 映射到一个成员的固定大小的逻辑区间。本例中，每个成员承载多条条带。 |
-| 副本（Replica） | 一份完整的值。普通内存副本直接占用一个物理区间。放在 VSegment 中的副本占用一段逻辑区间。 |
+| 分区（Partition） | 父 RFC 定义的路由、归属和恢复单位。共有 1024 个分区。图中的 PT 512 表示分区 512。 |
+| 主节点 / 备节点（owner / standby） | 主节点处理该分区的元数据请求。备节点回放该分区的 OpLog，维护可供接管的元数据。 |
+| 物理段（Segment）/ 物理区间（extent） | Store 注册的一段物理内存称为 Segment。物理区间是其中的一段连续空间。 |
+| 分区配额 | 控制面在各个 Segment 上划给一个分区、供该分区分配的物理区间。 |
+| VSegment | 由一个分区管理的逻辑地址空间。它的布局按固定顺序记录一组等长的物理区间。 |
+| 成员（member） | 布局中的一个物理区间。成员从零开始编号。示例中的成员 m0 占用 64 MiB。 |
+| 条带（stripe） | 一段固定大小的逻辑空间，映射到某个成员内的一小段连续空间。一个 64 MiB 的成员可容纳 32 个 2 MiB 条带。 |
+| 副本 / 传输片段 | 副本保存一份完整的值。读写 VSegment 时，每个传输片段都落在一个条带和一个本地缓冲区切片内。 |
 
 ## 4. 架构
 
-![Master 在 VSegment 2 中为一份副本分配 10 MiB 逻辑空间。它的三个成员分别占用主机 A、B、C 上的物理区间。](zh-CN/vs-overview.svg)
+### Mooncake Store 部署视图
 
-*图 1　沿橙色连线可以找到这份副本所在的 VSegment 2 及其三个物理区间。VSegment 0 和 1 在同一批物理段上各自预留其他区间。对象数据直接在客户端和存储主机之间传输。*
+![左侧为单活 Master 部署。右侧的 SubMaster 按分区管理 VSegment，Mooncake Store 客户端将传输请求拆分后交给 Transfer Engine。](vsegment-subrfc/deployment.zh-CN.png)
 
-| 组件 | 职责 | 参与时机 |
-| --- | --- | --- |
-| Master | 选择放置方式，预留空间，管理副本状态和租约。 | 处理 `PutStart`、`GetReplicaList` 等元数据请求时。 |
-| 池内分配器 | 统一记录普通副本与 VSegment 成员占用的物理区间。 | 直接分配物理空间、创建或退役 VSegment 时。 |
-| 客户端 | 根据副本描述符找到布局，映射请求区间，等待所需片段完成。 | 每次读写 VSegment 中的副本时。 |
-| Transfer Engine | 按提交的物理区间与各存储主机传输数据。 | 数据传输时。 |
+*图 1　沿用[父 RFC 的部署视图](https://github.com/LinQuickDev/Mooncake/issues/69)。右上方的 SubMaster 通过 VSegmentService 选择分区对应的 VSegmentManager。右下方的客户端通过 VSegmentTransferPlanner 按条带生成传输计划，再由 TransferSubmitter 向 Transfer Engine 提交请求。*
 
-![左侧的副本占用主机 A 上的一个物理区间。右侧，同一个值跨越六条等宽的条带，客户端可以同时与主机 A、B、C 传输数据。](zh-CN/vs-placement.svg)
+在 `submaster` 模式下，每个 `mooncake_master` 进程内都嵌入一个 CVM，由主 CVM 发布分区归属。图中 M1 是分区 512 的主节点，M3 是该分区的备节点。M3 同时可以担任其他分区的主节点。三个 Store 分别运行在三台主机上。
 
-*图 2　深色长条代表一个 10 MiB 的值。右图每个彩色框代表一条 2 MiB 的条带，框内标出成员编号。这份副本从图中第一条条带的中点开始，到最后一条的中点结束。*
+| 进程 | 模块和职责 |
+| --- | --- |
+| Mooncake Store 客户端 | `Client` 通过 `MasterClient` 获取元数据，`PartitionRouter` 在本地查找主节点。`VSegmentTransferPlanner` 生成传输计划，`TransferSubmitter` 将计划提交给 Transfer Engine。 |
+| SubMaster M1 | `MasterService` 检查该分区能否处理请求。`VSegmentService` 找到分区 512 对应的 `VSegmentManager`，后者管理布局、成员预留和逻辑区间分配。 |
+| SubMaster M3 | 回放分区 512 的对象和 VSegment 变更。完成父 RFC 规定的交接和就绪检查后，才能对外服务该分区。 |
+| Store A、B、C | 注册各自的 Segment，通过 Transfer Engine 端点提供数据访问。控制面依据已注册的 Segment 划分各分区的配额。 |
 
-图中两种放置方式均以单副本为例。左图中，客户端从 A 读取全部 10 MiB。右图中，客户端可以同时从 A 读取 3 MiB、从 B 读取 3 MiB、从 C 读取 4 MiB。Put 使用相同的布局，数据传输方向相反。
+### 请求的逻辑视图
+
+![左侧从键经分区 512 的主节点 M1 定位到 VSegment 2 和三个物理段。右侧展示一个对象跨越的条带如何分布在 m0、m1、m2 上。](vsegment-subrfc/mapping-overview.zh-CN.png)
+
+*图 2　左侧橙色区间是 VSegment 2 的三个成员。右侧按成员给对象跨越的条带着色。对象在逻辑上连续，数据分布在 A、B、C 三台主机上。*
+
+1. 对默认租户，`CRC32C("kv-527")` 等于 `0x15816e00`，取低 10 位得到 `partition_id = 512`。其他租户的哈希输入为 `tenant_id + NUL + key`。
+2. `MasterClient` 在本地路由表中查询分区 512 的主节点，向 M1 发送元数据 RPC。路由缓存命中时，这一步无需访问 etcd。
+3. 写入时，M1 在分区 512 的 VSegment 中预留逻辑区间。读取时则查询已提交的副本。两种情况下，响应都包含副本位置和访问相应 Store 所需的布局。
 
 ## 5. 副本描述符与布局
 
-两种放置方式都沿用 `Replica`。对于 `ReplicaType::MEMORY`，描述符直接指向物理区间。对于 `ReplicaType::VSEGMENT`，描述符标出逻辑区间，客户端通过 `vsegment_id` 查找该 VSegment 中所有副本共用的布局。
+两种放置方式都沿用 `Replica`。`ReplicaType::MEMORY` 的描述符直接指向物理区间，`ReplicaType::VSEGMENT` 的描述符标识 VSegment 内的一段逻辑区间。
 
-| 拟议的传输元数据 | 内容 | 图 1 中的例子 |
+**`VSegmentDescriptor` 和 `VSegmentLayoutEntry` 均保留 `partition_id`。** 描述符记录副本在哪个分区分配。主节点发生变化时，副本所属的分区及其存放位置可以保持不变。
+
+| 结构 | 字段 | 用途 |
 | --- | --- | --- |
-| `Replica::Descriptor` 中的 `VSegmentDescriptor` | `vsegment_id`、`logical_offset`、`length` | VSegment 2，偏移 3 MiB，长度 10 MiB |
-| 每个 VSegment 一份的 `VSegmentLayoutEntry` | `vsegment_id`、介质、条带大小、映射版本和有序成员列表 | VSegment 2，内存，2 MiB，轮转映射，m0、m1、m2 |
-| 成员记录 | 物理段标识和代际、物理区间的起始偏移和长度 | m0 占用主机 A 的物理段 1 中的 64 MiB 空间。 |
+| `Replica::Descriptor` 中的 `VSegmentDescriptor` | `partition_id`、`vsegment_id`、`logical_offset`、`length`、`operation_id` | 定位分区内的一份副本，并将本次写入与空间预留关联起来。 |
+| `VSegmentLayoutEntry` | `partition_id`、`vsegment_id`、`stripe_size`、`logical_capacity`、`mapping_algorithm`、`checksum`、`members` | 描述同一 VSegment 内多个副本共用的映射关系。 |
+| `VSegmentLayoutMember` | `segment_id`、`base_offset`、`length`、`endpoint`、`base_address` | 描述成员预留的物理区间，以及主节点解析出的当前访问信息。 |
 
-表中字段描述副本的放置位置。原有的副本标识和状态继续生效。响应可以同时携带副本描述符和布局，同一批次内每个 VSegment 只需返回一份布局。客户端已有有效布局时可以复用。
+图 2 用数字表示示例中的编号。C++ 描述符以字符串保存 `partition_id` 和 `vsegment_id`。批量响应中，每个 VSegment 的布局只需返回一次。客户端按 `vsegment_id` 找到布局，再核对布局和描述符中的 `partition_id`。布局缺失、分区不一致或布局校验失败时，客户端必须在提交传输前终止操作。VSegment 存续期间，成员顺序和物理区间固定。主节点从当前的 Segment 挂载视图中取得访问端点。
 
-VSegment ID 在所有资源池之间唯一。布局一经发布即固定。更换成员区间、调整成员顺序、改变介质或条带映射都需要分配新 ID。成员当前的访问端点单独解析。即使新物理段沿用相同的端点名称，也不能自动替代原有成员。
+分区 `epoch` 用于判断写入权限。带路由上下文的接口按父 RFC 校验该字段。计算条带位置只需要布局和逻辑偏移，主节点身份和分区 epoch 均不参与计算。
 
-## 6. 资源池与 VSegment 的生命周期
+## 6. 分区内的空间分配
 
 ### 创建 VSegment
 
-单 Master 部署下，默认池覆盖所有符合条件的内存。Master 确定成员数、成员区间大小和条带大小，并向 `VSegmentManager` 提供一个只能在该池内分配空间的分配器。创建 VSegment 2 时，它在主机 A、B、C 上各预留一个 64 MiB 的物理区间，取得全部三个成员后才发布布局。任一成员预留失败，就释放本次创建过程中已预留的区间。
+主节点根据分区的 Segment 视图和配额确定可分配的物理区间。多个分区共享一个 Segment 时，划给不同分区的物理区间必须互不重叠。在本例中，分区 512 的管理器从 A、B、C 各预留一个 64 MiB 的物理区间。三个成员全部预留成功后，才发布 VSegment 2 的布局。任一预留失败，就释放本次创建过程中已经预留的区间。
 
-即使还没有创建 VSegment，资源池也可以为普通副本分配空间。写入需要条带化的副本时，Master 先在已有的 VSegment 中寻找合适的逻辑区间。若找不到，可以从池中剩余的空间按需创建新的 VSegment，也可以提前创建备用。
+分区 512 可以拥有多个 VSegment。收到写入请求时，管理器先在已有 VSegment 中寻找合适的逻辑空间。找不到时，可以在分区配额内按需创建新的 VSegment。写入分区 512 时不能使用划给分区 511 的物理区间，即使日后这两个分区由同一个 SubMaster 负责。
 
-### 资源池的物理空间分完后，还能写入吗？
+### 物理预留与逻辑可用空间
 
-只要已有的 VSegment 中还有合适的逻辑区间，就可以继续写入。假设创建 VSegment 2 时，三个成员恰好用完池中最后的可用物理空间。这个 VSegment 提供 192 MiB 逻辑容量。若开头 3 MiB 已占用，写入图 2 的 10 MiB 副本后，仍有 179 MiB 可用。
+三个成员共提供 192 MiB 逻辑容量。假设创建 VSegment 2 时恰好用完分区配额中剩余的物理空间。若该 VSegment 的前 3 MiB 已占用，在 `[3, 13)` MiB 写入一份 10 MiB 的副本后，仍有 179 MiB 逻辑空间可用于后续写入。
 
-淘汰这份副本并安全回收逻辑区间后，VSegment 2 的可用空间恢复到 189 MiB。池中尚未分配的物理空间仍为零。即使最后一份副本也被淘汰，Master 仍可以保留空的 VSegment 供后续复用。只有 VSegment 退役时，成员占用的物理区间才归还资源池。
+安全回收这份副本后，可用逻辑空间恢复到 189 MiB，成员预留的物理区间仍然保留。即使 VSegment 变空，管理器也可以将它留待复用。只有 VSegment 退役后，成员占用的物理区间才归还所属分区。
 
-## 7. 条带映射与局部读取
+## 7. 条带映射
 
-设 `L` 为相对于 VSegment 起点的字节偏移，`S` 为条带大小，`N` 为成员数。轮转映射中，`base[i]` 是成员 `i` 在所属物理段内的起始偏移。
+[图 2](vsegment-subrfc/mapping-overview.zh-CN.png) 右上方的表格中，每一列代表一轮。将每列按 m0、m1、m2 的顺序从上到下展开，再从左到右依次连接各轮，就得到 VSegment 2 的逻辑空间。
+
+以 2 MiB 条带为例，第一轮的条带 0、1、2 分别位于 m0、m1、m2。第二轮从条带 3 开始。它紧接在 m0 的条带 0 之后，成员内偏移为 2 MiB，逻辑偏移为 6 MiB。
+
+设 `L` 为 VSegment 内的逻辑字节偏移，`S` 为条带大小，`N` 为成员数，`base[i]` 为成员 `i` 在所属物理段内的起始偏移。按轮转方式映射时，先确定条带编号和成员，再计算该字节在物理段内的位置。
 
 ```text
 stripe        = floor(L / S)
 member        = stripe mod N
-segmentOffset = base[member] + floor(stripe / N) * S + (L mod S)
+memberOffset  = floor(stripe / N) * S + (L mod S)
+segmentOffset = base[member] + memberOffset
 ```
 
-VSegment 2 的成员 m0、m1、m2 分别位于主机 A、B、C 上。每个成员大小为 64 MiB，可容纳 32 条大小为 2 MiB 的条带。Master 为示例副本分配 `[3, 13)` MiB。开头的 1 MiB 落在 m1，接下来四条完整的条带依次落在 m2、m0、m1、m2，最后的 1 MiB 落在 m0。
+## 8. Mooncake Store 中的 Put 和 Get
 
-![这一段逻辑区间在 m0 上占用相对偏移 2 到 5 MiB，在 m1 上占用 1 到 4 MiB，在 m2 上占用 0 到 4 MiB。](zh-CN/vs-mapping.svg)
+### 在主节点上预留空间
 
-*图 3　上方刻度从 VSegment 2 的起点算起，下方刻度分别从对应成员的物理区间起点算起。所有区间均为左闭右开。*
-
-要读取这个值的 `[4, 8)` MiB，客户端先加上副本的逻辑起始偏移 3 MiB，再将得到的 `[7, 11)` MiB 按条带边界拆分。
-
-| VSegment 2 中的区间 | 相对于成员起点的区间 | 目标缓冲区中的区间 |
-| --- | --- | --- |
-| `[7, 8)` MiB | 主机 A 上的 m0 · `[3, 4)` MiB | `[0, 1)` MiB |
-| `[8, 10)` MiB | 主机 B 上的 m1 · `[2, 4)` MiB | `[1, 3)` MiB |
-| `[10, 11)` MiB | 主机 C 上的 m2 · `[2, 3)` MiB | `[3, 4)` MiB |
-
-客户端还要在本地缓冲区边界处拆分请求。每个片段都有自己的目标偏移，各次传输可以按任意顺序完成。完整读取、局部读取和写入使用相同的映射规则。
-
-## 8. 写入、读取与淘汰
-
-### 写入
-
-收到 `PutStart` 后，Master 预留逻辑区间，返回描述符和布局。客户端通过 Transfer Engine 直接向各主机写入数据。
-
-下图按主机汇总图 2 的写入字节数。每台主机可能对应多个传输片段，客户端须等到所有片段成功后才能提交这份副本。
+下列时序图以单副本写入为例，展示主要 C++ 模块之间的调用。示例假设主节点未命中布局缓存，图中省略了 RPC 封装层和部分参数。
 
 ```mermaid
 sequenceDiagram
-    participant M as Master
-    participant C as 客户端
-    participant HA as 主机 A
-    participant HB as 主机 B
-    participant HC as 主机 C
-    C->>M: PutStart(key, 10 MiB)
-    M-->>C: 描述符及 VSegment 2 的布局
-    par m0
-        C->>HA: 3 MiB
-    and m1
-        C->>HB: 3 MiB
-    and m2
-        C->>HC: 4 MiB
-    end
-    alt 全部片段传输成功
-        C->>M: PutEnd
-        M->>M: 发布完整副本
-    else 任一片段传输失败
-        C->>M: PutRevoke
-        M->>M: 撤销预留，等待安全回收
+    participant C as Client::Put
+    participant MC as MasterClient
+    participant MS as MasterService (M1)
+    participant VS as VSegmentService
+    participant VM as VSegmentManager (PT 512)
+    C->>MC: PutStart(kv-527)
+    MC->>MC: PartitionRouter 查到分区 512 的主节点为 M1
+    MC->>MS: PutStart
+    MS->>MS: 检查分区归属与就绪状态
+    MS->>VS: StartPutReplicasOwned
+    VS->>VM: StartPut
+    VM-->>VS: 在 VSegment 2 中预留逻辑区间
+    VS-->>MS: VSegmentDescriptor
+    MS->>VS: LoadView
+    VS-->>MS: 分区 512 中 VSegment 2 的视图
+    MS-->>MC: 包含布局的 PutStart 结果
+    MC-->>C: 副本描述符与布局
+```
+
+此时对象数据尚未写入。主节点保留空间预留记录，读取方此时还看不到这份副本。
+
+### 传输数据与完成写入
+
+```mermaid
+sequenceDiagram
+    participant C as Client::Put
+    participant P as VSegmentTransferPlanner
+    participant S as TransferSubmitter
+    participant T as Transfer Engine
+    participant MC as MasterClient
+    C->>P: Plan
+    P->>P: 校验 partition_id 和布局
+    alt 描述符或布局无效
+        P-->>C: 在提交传输前返回错误
+        C->>MC: PutRevoke
+    else 传输计划有效
+        P-->>C: 包含端点和偏移的传输片段
+        C->>S: submitVSegment
+        S->>T: submitTransfer
+        S-->>C: TransferFuture
+        Note over S,T: 并行写入物理段 1、2、3
+        C->>C: 等待传输结果
+        alt 全部片段传输成功
+            C->>MC: PutEnd
+        else 任一必需片段失败
+            C->>MC: PutRevoke
+        end
     end
 ```
 
-任一片段失败，客户端就沿用已有的 `PutRevoke` 流程。部分写入的副本不可见。在途写入仍可能触及的区间不能重新分配。
+`MasterClient` 将完成写入的 RPC 路由到主节点。`MasterService` 调用 `VSegmentService::CommitPutOwned` 或 `VSegmentService::AbortPutOwned` 提交或撤销预留。数据传输成功后，副本仍须经主节点提交才可见。传输失败时，部分写入的值不能对读取方可见。
 
-### 读取
+### 读取副本
 
-客户端取得已提交副本的描述符，检查请求范围，按第 7 节的规则映射所需字节。全部片段成功后才能返回读取结果。任一必需片段失败时，如果还有其他完整副本，客户端可以改从该副本重试读取。否则返回失败。
+沿用第 6 节的例子，`kv-527` 的 10 MiB 副本从逻辑偏移 3 MiB 处开始，占用条带 1 的后 1 MiB、条带 2 到 5 的全部空间和条带 6 的前 1 MiB。一次 Get 可以并行从 A、B、C 分别读取 3 MiB、3 MiB 和 4 MiB。Put 使用相同的布局，传输方向相反。
 
-### 淘汰
+`Client` 通过 `MasterClient::GetReplicaList` 取得已提交副本的描述符和布局。传输规划器在条带边界和本地缓冲区边界处拆分请求。`TransferSubmitter` 将读请求提交给 Transfer Engine。每个片段都有对应的缓冲区偏移，可以按任意顺序完成。全部必需片段到达后，客户端才能返回成功。如果某个必需成员不可用，且存在其他完整副本，客户端可改从该副本重试读取。
 
-Master 先让后续查询不再返回这份副本。只有所有在途访问都已结束或已无法触及原区间，逻辑空间才能复用。退役 VSegment 时，还须清理其中所有有效引用和预留。
+## 9. 分区主节点交接
 
-## 9. 与 SubMaster 配合
+假设 M3 从 M1 接管分区 512，期间各 Store 及其注册的内存均保持正常。分区 511 的归属不变。写屏障、旧主隔离、日志回放和路由发布沿用父 RFC 的流程。
 
-SubMaster 处理所负责分区的元数据请求。客户端通过路由表找到分区的当前主节点，主节点根据键所属的分区确定可用于放置副本的存储资源。
+| `kv-527` 的相关状态 | 交接前 | M3 就绪后 |
+| --- | --- | --- |
+| 元数据 RPC 目标 | M1 | M3 |
+| 分区及其 epoch | 分区 512，`e` | 分区 512，更新的 epoch |
+| 已提交副本 | VSegment 2，`[3, 13)` MiB | VSegment 2，`[3, 13)` MiB |
+| 完整读取 `kv-527` | A · 3 MiB，B · 3 MiB，C · 4 MiB | A · 3 MiB，B · 3 MiB，C · 4 MiB |
 
-### 分区与资源池的一一绑定关系
+M3 在恢复键的元数据时，一并恢复该分区的 VSegment 布局、成员预留和逻辑分配记录。确认底层 Segment 有效后，M3 可以返回原有的副本位置和当前的访问信息。此次交接无需搬迁对象数据。即使 M1 的提交或释放操作延迟到交接后才到达，也不能改变已移交的状态。
 
-**每个 KV 分区恰好绑定一个资源池，每个资源池也恰好绑定一个 KV 分区。** SubMaster 的配额策略将整个物理段或段内互不重叠的区间划给各个分区。划给同一分区的存储资源共同构成该分区的资源池。
+## 10. 故障、恢复与回收
 
-同一分区的所有键共用一个池。该池可以为普通副本分配空间，也可以为多个 VSegment 提供成员。创建 VSegment 时，主节点提供的分配器只能从该池分配空间。VSegment 无需查询分区表，也无需了解配额策略。第 6 节中的单 Master 默认池无需绑定分区。
-
-### 写入与主节点交接
-
-沿用图 3 的 10 MiB 值，设它的键为 `w`。假设共有 1024 个分区，`w` 落在分区 512（PT 512）。本例中，PT 512 的资源池在每台主机上都能提供一段 64 MiB 的连续空间。
-
-![PT 511 和 PT 512 各自绑定独立的资源池。主节点从 M1 换成 M3 后，VSegment 2 的三个成员仍在 PT 512 的资源池内。](zh-CN/vs-submaster.svg)
-
-*图 4　以分组交接为例。最初 M1 同时管理这两个分区。M3 接管分组 1 后，各分区与资源池的绑定关系保持不变。*
-
-- **写入 `w`。** 客户端向 M1 发送 `PutStart`。M1 在 PT 512 绑定的资源池中选中 VSegment 2，预留逻辑区间 `[3, 13)` MiB。后续写入如需创建新的 VSegment，必须从该池取得全部成员。即使 M1 同时负责 PT 511，也不能借用 PT 511 的空间。
-- **读取 `w`。** 交接成功后，客户端向 M3 请求副本描述符。M3 返回的仍是 `w` 在 VSegment 2 中的原有位置。客户端按图 3 的映射直接从主机 A、B、C 读取数据。交接期间无需搬迁对象数据。
-
-元数据 RPC 可以携带分区 ID 和归属版本（epoch），用于路由和校验。本提案中的 VSegment 传输描述符和布局均无需携带 `partition_id` 或 `pool_id`。给定相同的布局和请求，更换主节点或调整配额策略后，客户端算出的物理区间必须保持一致。
-
-## 10. 故障与恢复
+分区 OpLog 和快照必须能将对象元数据和 VSegment 状态恢复到同一个一致性点。仅靠键索引，无法还原已经预留物理区间但尚未存放对象的空 VSegment。
 
 | 事件 | 预期行为 |
 | --- | --- |
-| 某个成员不可用 | 完整读取示例副本需要三个成员全部可用。有其他完整副本时可以改读该副本。条带化本身不提供额外的恢复副本。 |
-| 同一端点出现新的物理段 | 使用布局前核对物理段实例。无法确认的区间保持不可用。 |
-| Master 重启 | 重新开放物理分配前，恢复布局及物理区间预留，包括空 VSegment 的成员。复用逻辑空间前，核对已提交副本的逻辑区间和尚未完成的预留。 |
-| 分区更换主节点 | 确保原主节点无法再提交写入或释放区间。新主节点须核对物理段实例，从同一恢复点还原分配状态，并保护仍在进行的访问，之后才能对外服务。 |
+| 路由过期或分区正在交接 | 按父 RFC 刷新路由或退避。若写入可能已经提交，先确认结果再决定是否重试。 |
+| 进程重启或备节点接管 | 开放物理分配前先恢复成员预留。复用逻辑空间前，核对存活的逻辑区间和待完成的写入。无法确认的区间保持不可用。 |
+| Store 失效或被替换 | 遵循 Store 隔离规则。相同端点名不足以确认原有 Segment 实例。若数据已经丢失，仅回放元数据无法恢复对象内容。 |
+| 淘汰或写入失败 | 阻止后续访问旧位置。只有在途传输已完成或无法再触及该区间，空间才能复用。 |
+| VSegment 退役 | 释放成员区间前，清理所有引用和预留。冷重置沿用父 RFC 的世代管理和回收规则。 |
 
-仅靠键索引无法恢复空的 VSegment。若恢复时遗漏它的成员预留，新的普通副本与随后写入该 VSegment 的数据就可能占用同一段物理空间。
+### 故障影响范围
 
-## 11. 兼容性与部署
+如果把 `kv-527` 的整份副本放在 A 上，完整读取只依赖 A。图 2 中该副本的条带分布在 A、B、C 上，任意一台主机不可用，客户端就无法从这份副本读出完整的值。
 
-建议默认保留普通内存副本的放置方式。所有可能读取 VSegment 的客户端都能解析描述符和布局后，再启用条带化。若同时使用 SubMaster，客户端还须能将元数据请求路由到当前主节点。
+![仅主机 A 不可用时，普通放置下有 100 个对象无法完整读取，条带化后 300 个对象均无法完整读取。](vsegment-subrfc/failure-blast-radius.zh-CN.png)
 
-| 布局参数 | 示例值 | 对放置和传输的影响 |
+*图 3　每行以一个对象为例，展示该组 100 个对象的放置方式。右侧的多个 VSegment 使用相同的三台主机。每份 6 MiB 副本恰好占一轮，共三个 2 MiB 条带。*
+
+两种放置方式下，A 都存放了 600 MiB 数据。A 不可用时，左侧有 100 个对象无法完整读取，右侧有 300 个。具体比例取决于各 VSegment 使用的主机组合和每份副本跨越的条带。
+
+**配额策略与故障域。** 分区 511 和 512 即使使用同一物理段内互不重叠的区间，该段失效也可能同时影响两个分区。控制面可以在划分配额时，将整个物理段划给分区 512 独占。若仅该段失效，影响就限于分区 512，代价是其他分区无法使用该段的空闲容量。若要限制整机故障波及的分区数，划分配额时还需一并考虑这台主机上的所有物理段。
+
+让不同的 VSegment 使用不同的主机组合，可以减少共同依赖某台主机的对象数。同一对象的多份副本即使放在不同的 VSegment 上，也可能依赖同一台主机。例如，两份副本的条带分别分布在 A、B、C 和 A、D、E 上，A 故障时，两份副本都无法完整读取。
+
+## 11. 部署与兼容性
+
+按父 RFC 部署 SubMaster。所有可能成为主节点或备节点的进程都能恢复分区状态，且所有读取方都能解析描述符和布局后，再启用条带化。已有普通内存副本继续沿用原有的访问方式。
+
+| 参数 | 示例值 | 含义 |
 | --- | --- | --- |
-| 成员数 | 3 | 同一池须在三台不同的主机上各有可用的物理区间。 |
-| 成员区间大小 | 64 MiB | 每台主机都须能提供这么大的一段连续空间。 |
-| 条带大小 | 2 MiB | 决定逻辑偏移每前进多少字节就轮换一次成员。 |
+| 成员数 | 3 | 本例需要三台不同主机上的三个可用 Segment。 |
+| 成员区间大小 | 64 MiB | 每个 Segment 在分区 512 的配额内都需要提供一段连续的 64 MiB 空间。 |
+| 条带大小 | 2 MiB | 每个成员容纳 32 个条带。成员长度必须是条带大小的整数倍。 |
 
-以上为示例值。即使池中共有 192 MiB 空闲空间，只要某台主机缺少连续的 64 MiB 区间，就可能无法创建示例布局。
-
-停止向 VSegment 放置新副本后，已有副本必须仍可读取。降级到不支持 VSegment 的版本前，需要先清空或转换这些副本及其恢复状态。首版无需支持在线更换配额方案或部署模式。
+以上参数仅用于说明布局。停止向 VSegment 放置新副本后，已有副本必须仍可读取。降级到不支持 VSegment 的版本前，需要先清空或转换这些副本及其恢复状态。
 
 ## 12. 与现有工作的关系
 
-| 工作 | 关系 |
+| 参考 | 关系 |
 | --- | --- |
-| [分区元数据平面与 VSegment 条带化 #5446](https://github.com/kvcache-ai/Mooncake/issues/5446) | 保留跨主机布局和客户端拆分传输请求的设计。引入默认资源池后，可以独立评审和部署单 Master 下的 VSegment。 |
-| [SubMaster 英文 RFC LinQuickDev/Mooncake#68](https://github.com/LinQuickDev/Mooncake/issues/68) · [中文审阅版 #69](https://github.com/LinQuickDev/Mooncake/issues/69) | 该提案按分区记录归属。图 4 用一组分区共同交接举例。两种情况下，分区当前的主节点都管理该分区的资源池，客户端都依据 VSegment 布局映射字节。 |
+| [SubMaster #68](https://github.com/LinQuickDev/Mooncake/issues/68) · [中文 #69](https://github.com/LinQuickDev/Mooncake/issues/69) | 父 RFC 规定分区路由、归属、Segment 注册、旧主隔离和恢复流程。本子 RFC 说明如何在该框架内分配和传输一份内存副本。 |
+| [分区元数据平面与条带化 #5446](https://github.com/kvcache-ai/Mooncake/issues/5446) | 早期提案阐述了跨主机放置的动机与布局。本文示例采用父 RFC 的逐分区归属模型。 |
 
 ## 13. 交付、验证与待讨论问题
 
-### 建议的交付顺序
+### 建议的验证顺序
 
-1. 在单 Master 下实现布局校验、成员预留和逻辑区间分配。验证默认池内普通副本与 VSegment 可以共存。
-2. 增加描述符和布局处理，支持完整及局部传输。启用写入前，验证失败处理和恢复流程。
-3. 用同一套客户端传输代码验证分区池和主节点交接。根据下述测试结果评估放置策略。
+1. 在一个分区内，验证配额边界、预留回滚和 VSegment 状态恢复。
+2. 通过 C++ 客户端验证完整的 Put 和 Get 流程，覆盖提交传输时和传输完成时的失败。
+3. 在主节点交接和 Store 隔离场景中重复验证。在相同副本数和网络拓扑下比较普通放置与条带化放置。
 
 ### 验收标准
 
-| 验收域 | 验证方法 | 预期结果 |
-| --- | --- | --- |
-| 区间映射 | 读取完整对象、图 3 的局部区间，以及同时跨越条带和缓冲区边界的区间。固定布局，在默认池和分区池中分别验证。 | 返回内容逐字节一致。图 3 的局部读取分别从 m0、m1、m2 取得 1、2、1 MiB。 |
-| 布局发布与写入可见性 | 分别注入最后一个成员预留失败和 Put 的单个片段传输失败。 | 不发布残缺布局，不泄漏预留空间，部分写入的副本不可见。 |
-| 空间复用 | 分完池内物理空间，淘汰副本，保留空 VSegment 重启，最后将其退役。 | 池内没有剩余物理空间时仍可复用逻辑空间。退役前，普通副本的分配与成员预留的物理区间无重叠。 |
-| 成员失效 | 完整读取图 3 的副本时断开主机 B，再让另一物理段使用相同的端点名称上线。 | 客户端改从其他完整副本读取或报告失败，绝不通过旧布局访问新物理段。 |
-| 池间隔离 | 耗尽 PT 512 的可用空间，让 PT 511 仍有余量。分别测试整段独占和同段分块共享。 | 无跨池分配。同一版客户端适用于两种配额方案。 |
-| 主节点交接 | 在图 4 的交接前后重复读取，保留一个空 VSegment，并将 M1 的释放操作延迟至交接后。 | 从相同物理区间读到相同字节。M3 保留分区与资源池的绑定以及全部成员预留，M1 无法释放这些区间。 |
+| 验证方法 | 预期结果 |
+| --- | --- |
+| 在默认租户下路由 `kv-527`。 | 客户端计算出分区 512，初始元数据 RPC 发往 M1。对象数据直接传输到已注册的 Segment。 |
+| 将分区 512 的描述符与分区 511 的布局放在一起。 | 传输规划失败，未向 Transfer Engine 提交请求。 |
+| 耗尽分区 512 的配额，或让最后一个成员的预留失败。 | 不占用分区 511 的空间。没有残缺布局或泄漏的预留区间。 |
+| 对第 8 节的 10 MiB 对象执行 Put 和 Get。再让本地缓冲区边界落在条带内部，重复验证。 | 读回的值与写入值逐字节一致。读写时 A、B、C 分别传输 3 MiB、3 MiB 和 4 MiB。 |
+| 让一个传输片段失败，或在同一端点替换 Store。 | 部分写入的副本不可见。旧布局不能用于访问替换后的内存。 |
+| 按图 3 隔离主机 A，保持 B、C 和元数据服务正常。 | 普通放置下有 100 个对象的完整 Get 失败，条带化后有 300 个。客户端不得将部分结果作为完整值返回。 |
+| 保留一份有效副本、一个空 VSegment 和一次待完成的写入，让 M3 接管。 | M3 保留已核实的副本位置，逐一核对全部预留。M1 无法再释放这些区间。在途写入不能破坏已复用的空间。 |
 
-**性能验证。** 如果请求只访问一个条带，读写就只涉及一台主机。跨主机读写时，客户端需要拆分请求，并等待最慢的片段传输完成。
-
-在相同副本数和网络拓扑下比较图 2 中的两种放置方式。先将并发度设为 1，分别测试 Put 和 Get。将对象大小从不足一条条带逐步增加到跨越多轮条带，再提高并发度。报告单对象带宽、总吞吐量、p99 延迟、Master CPU 耗时、物理分配次数、每份副本的元数据字节数和 VSegment 内的闲置容量。首次使用和稳态分别统计，找出并行传输开始带来收益的条件。
+**性能验证。** 先将并发度设为 1，分别测量 Put 和 Get，再逐步提高并发度。分别测试落在单个条带内的对象和跨多轮条带的大对象。报告单对象带宽、总吞吐量、p99 延迟、主节点 CPU 耗时、元数据字节数和 VSegment 内的闲置容量。创建开销与稳态性能分别统计，评估并行传输的收益何时能抵消拆分请求和等待最慢片段完成的开销。
 
 ### 待讨论问题
 
-1. **放置选择。** 由调用方逐次指定是否条带化，还是由 Master 根据对象大小和放置策略决定？
-2. **容量预留。** 混合部署时，是否需要为普通副本保留最低限度的物理空间？
-3. **布局下发。** 首版在每次响应中对相同 VSegment 只返回一份布局是否足够？重复读取带来的开销是否值得引入客户端布局缓存？
+1. 由调用方明确指定条带化，还是由主节点根据对象大小和放置策略决定？
+2. 分区内剩余的可用逻辑空间降至多少时，应在配额内预建下一个 VSegment？
+3. 首版每次响应中每个 VSegment 只下发一份布局是否足够？重复读取的开销是否值得引入带明确失效机制的客户端布局缓存？
 
-### 拟涉及的代码位置
+### 实现参考
+
+下表沿用[父 RFC 所引用的 C++ 实现](https://github.com/LinQuickDev/Mooncake/tree/d7267916fb0a54d3bce4fce7d46be92ad4d6c07f/mooncake-store)中的模块名。上述验收条件是拟议的验证计划。
 
 | 主题 | `mooncake-store/` 下的入口 |
 | --- | --- |
-| 副本放置、发布和回收 | `src/master_service.cpp` |
-| 副本位置和共享布局 | `include/replica.h`、`include/rpc_types.h` |
-| 客户端查询、区间展开与传输提交 | `src/client_service.cpp`、`src/transfer_task.cpp` |
+| 路由与主节点 RPC | `src/master_client.cpp`、`src/partition/partition_router.cpp`、`src/master_service.cpp` |
+| 分区内分配 | `src/vsegment/vsegment_service.cpp`、`src/vsegment/vsegment_manager.cpp` |
+| 描述符与布局 | `include/replica.h`、`include/rpc_types.h` |
+| 映射与提交传输 | `src/client_service.cpp`、`src/vsegment/vsegment_transfer.cpp`、`src/vsegment/vsegment_runtime.cpp`、`src/transfer_task.cpp` |

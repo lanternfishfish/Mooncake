@@ -1,27 +1,28 @@
-# Mooncake Store 模块化设计评审
+# Mooncake Store 评审 · VSegment 子 RFC
 
-建议先读[模块化说明](SubMaster-and-VSegment.zh-CN.md)，再分别评审两份 RFC。三份文档均为讨论稿。**英文原文是设计依据，中文译文供评审参考。** 如有歧义，请以同一提交中的英文版本为准。
+本轮评审以 SubMaster 为前提。VSegment 在分区主节点内管理逻辑空间，客户端按条带读写同一份内存副本。中英文版本的章节和图号一一对应，设计以英文为准。
 
-| 评审主题 | 中文评审稿 | 英文原文 |
+| 阅读顺序 | 中文审阅稿 | 英文原文 |
 | --- | --- | --- |
-| 配额如何划分资源池，SubMaster 和 VSegment 如何组合 | [模块化说明](SubMaster-and-VSegment.zh-CN.md) | [How SubMaster and VSegment fit together](SubMaster-and-VSegment.md) |
-| 谁处理元数据请求，分组交接时如何保持分配状态 | [SubMaster RFC](RFC-SubMaster.zh-CN.md) | [SubMaster RFC](RFC-SubMaster.md) |
-| 一份副本如何利用多台主机的带宽 | [VSegment RFC 中文审阅稿](RFC-VSegment-Issue.zh-CN.md) | [VSegment RFC 英文稿](RFC-VSegment-Issue.md) |
-
-VSegment RFC 的[中文原稿](RFC-VSegment.zh-CN.md)和[英文原稿](RFC-VSegment.md)保留供对照。
+| 1. 父 RFC · 分区路由、主备与恢复 | [SubMaster #69](https://github.com/LinQuickDev/Mooncake/issues/69) | [SubMaster #68](https://github.com/LinQuickDev/Mooncake/issues/68) |
+| 2. 子 RFC · 内存副本的分配与并行传输 | [VSegment 中文审阅稿](RFC-VSegment-Issue.zh-CN.md) | [VSegment RFC](RFC-VSegment-Issue.md) |
 
 ## 阅读配图
 
-直接在 Markdown 中阅读即可。第 1 节把划分配额后和建卷后的图上下排列，第 2 节在同一张图中标出主节点交接前后的归属，第 3 节依次展开四种组合。评审时请保留 Markdown 文件与配图目录的相对位置。
+| 视图 | 中文 | English |
+| --- | --- | --- |
+| 图 1 · VSegment 运行在哪里，哪些进程传输数据 | [部署图](vsegment-subrfc/deployment.zh-CN.png) | [Deployment](vsegment-subrfc/deployment.png) |
+| 图 2 · 从键定位到物理段，展开对象的条带分布 | [双栏映射图](vsegment-subrfc/mapping-overview.zh-CN.png) | [Mapping and striping](vsegment-subrfc/mapping-overview.png) |
+| 图 3 · 一台主机故障后，有多少个对象无法完整读取 | [故障影响范围](vsegment-subrfc/failure-blast-radius.zh-CN.png) | [Failure blast radius](vsegment-subrfc/failure-blast-radius.png) |
 
-## 离线评审
+第 8 节的两张时序图分别说明主节点预留空间和客户端提交传输的过程。第 9 节沿用同一份副本说明分区交接。评审反馈请注明章节或图号。
 
-以下 HTML 文件为历史快照，最新评审内容请以上表中的 Markdown 文档为准。
+## 历史方案
 
-[中英对照版](SubMaster-and-VSegment.zh-CN.html)内嵌三份文档及配图，支持逐段对照和放大查看。引用的外部资料需联网查看。
+下列材料记录早期讨论。独立资源池、单 Master 独立部署、移除分区字段及分组交接等设计已经由上方两份 RFC 取代。目录中的 HTML 文件也保留为当时的快照。
 
-单独评审时也可以只下载 [RFC-SubMaster.zh-CN.html](RFC-SubMaster.zh-CN.html) 或 [RFC-VSegment.zh-CN.html](RFC-VSegment.zh-CN.html)。
-
-## 反馈方式
-
-请注明文档名、章节或图号。若意见涉及设计本身，请引用对应英文段落。若只涉及翻译，请同时给出中英文措辞，以便区分设计变更和译文修订。
+| 材料 | 中文 | English |
+| --- | --- | --- |
+| 早期模块化方案 | [中文](SubMaster-and-VSegment.zh-CN.md) | [English](SubMaster-and-VSegment.md) |
+| 早期 SubMaster 稿 | [中文](RFC-SubMaster.zh-CN.md) | [English](RFC-SubMaster.md) |
+| 早期 VSegment 稿 | [中文](RFC-VSegment.zh-CN.md) | [English](RFC-VSegment.md) |

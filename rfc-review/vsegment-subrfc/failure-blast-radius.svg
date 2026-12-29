@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="658" viewBox="0 0 1200 658" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">How many objects become unreadable when host A fails?</title>
+<desc id="desc">Only A is down. A stores 600 MiB in each case. Ordinary placement leaves 100 objects unreadable. When all replicas span A, B and C, all 300 objects become unreadable.</desc>
+<defs><pattern id="offline" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#ffe9e4"/><path d="M-3 3L3 -3M0 12L12 0M9 15L15 9" stroke="#efbdb2" stroke-width="2.5"/></pattern></defs>
+<rect width="1200" height="658" fill="#ffffff"/>
+<g font-family="Arial, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="28" y="22" width="61" height="44" rx="9" fill="#122d43" stroke="none" stroke-width="1.7"/>
+<text x="58.5" y="52" text-anchor="middle" font-size="23" font-weight="700" fill="#fff">03</text>
+<text x="106" y="54" text-anchor="start" font-size="31" font-weight="700" fill="#122d43">How many objects become unreadable when host A fails?</text>
+<text x="106" y="91" text-anchor="start" font-size="20" font-weight="400" fill="#435e74">300 objects, 6 MiB each, one replica per object. Only host A is unavailable.</text>
+<g id="as-is">
+<rect x="28" y="125" width="562" height="461" rx="14" fill="#f3f7fa" stroke="#c5d3df" stroke-width="1.7"/>
+<text x="52" y="173" text-anchor="start" font-size="26" font-weight="700" fill="#122d43">AS IS   /   Ordinary placement</text>
+<text x="52" y="211" text-anchor="start" font-size="20" font-weight="400" fill="#435e74">Each host stores 100 complete objects.</text>
+<line x1="52" y1="234" x2="566" y2="234" stroke="#c5d3df" stroke-width="1.6"/>
+<text x="101" y="267" text-anchor="middle" font-size="19" font-weight="600" fill="#435e74">Object IDs</text>
+<text x="311" y="267" text-anchor="middle" font-size="19" font-weight="600" fill="#435e74">Layout per object</text>
+<text x="518" y="267" text-anchor="middle" font-size="19" font-weight="600" fill="#435e74">Full Get</text>
+<g id="ordinary-1" data-objects="100" data-full-get="fail">
+<text x="101" y="317" text-anchor="middle" font-size="20" font-weight="600" fill="#122d43">1–100</text>
+<g data-host="A" data-mib="6">
+<rect x="160" y="283" width="302" height="54" rx="6" fill="url(#offline)" stroke="#c65845" stroke-width="1.4"/>
+<text x="311" y="317" text-anchor="middle" font-size="21" font-weight="700" fill="#9d3321">A · 6 MiB</text>
+</g>
+<text x="518" y="317" text-anchor="middle" font-size="21" font-weight="700" fill="#9d3321">Fails</text>
+</g>
+<g id="ordinary-2" data-objects="100" data-full-get="ok">
+<text x="101" y="386" text-anchor="middle" font-size="20" font-weight="600" fill="#122d43">101–200</text>
+<g data-host="B" data-mib="6">
+<rect x="160" y="352" width="302" height="54" rx="6" fill="#e0ecff" stroke="#9cbce7" stroke-width="1.4"/>
+<text x="311" y="386" text-anchor="middle" font-size="21" font-weight="700" fill="#164f9f">B · 6 MiB</text>
+</g>
+<text x="518" y="386" text-anchor="middle" font-size="21" font-weight="700" fill="#086860">OK</text>
+</g>
+<g id="ordinary-3" data-objects="100" data-full-get="ok">
+<text x="101" y="455" text-anchor="middle" font-size="20" font-weight="600" fill="#122d43">201–300</text>
+<g data-host="C" data-mib="6">
+<rect x="160" y="421" width="302" height="54" rx="6" fill="#eee6fc" stroke="#c0a2e6" stroke-width="1.4"/>
+<text x="311" y="455" text-anchor="middle" font-size="21" font-weight="700" fill="#662e99">C · 6 MiB</text>
+</g>
+<text x="518" y="455" text-anchor="middle" font-size="21" font-weight="700" fill="#086860">OK</text>
+</g>
+<line x1="52" y1="501" x2="566" y2="501" stroke="#c5d3df" stroke-width="1.6"/>
+<text x="309" y="554" text-anchor="middle" font-size="27" font-weight="700" fill="#9d3321">100 of 300 objects unreadable</text>
+</g>
+<g id="to-be">
+<rect x="610" y="125" width="562" height="461" rx="14" fill="#f5fbfa" stroke="#99cfc4" stroke-width="1.7"/>
+<text x="634" y="173" text-anchor="start" font-size="26" font-weight="700" fill="#122d43">TO BE   /   VSegment striping</text>
+<text x="634" y="211" text-anchor="start" font-size="20" font-weight="400" fill="#435e74">One 2 MiB stripe per object on each host.</text>
+<line x1="634" y1="234" x2="1148" y2="234" stroke="#99cfc4" stroke-width="1.6"/>
+<text x="683" y="267" text-anchor="middle" font-size="19" font-weight="600" fill="#435e74">Object IDs</text>
+<text x="893" y="267" text-anchor="middle" font-size="19" font-weight="600" fill="#435e74">Layout per object</text>
+<text x="1100" y="267" text-anchor="middle" font-size="19" font-weight="600" fill="#435e74">Full Get</text>
+<g id="striped-1" data-objects="100" data-full-get="fail">
+<text x="683" y="317" text-anchor="middle" font-size="20" font-weight="600" fill="#122d43">1–100</text>
+<g data-host="A" data-mib="2">
+<rect x="742" y="283" width="98" height="54" rx="6" fill="url(#offline)" stroke="#c65845" stroke-width="1.4"/>
+<text x="791" y="317" text-anchor="middle" font-size="18.5" font-weight="700" fill="#9d3321">A · 2 MiB</text>
+</g>
+<g data-host="B" data-mib="2">
+<rect x="844" y="283" width="98" height="54" rx="6" fill="#e0ecff" stroke="#9cbce7" stroke-width="1.4"/>
+<text x="893" y="317" text-anchor="middle" font-size="18.5" font-weight="700" fill="#164f9f">B · 2 MiB</text>
+</g>
+<g data-host="C" data-mib="2">
+<rect x="946" y="283" width="98" height="54" rx="6" fill="#eee6fc" stroke="#c0a2e6" stroke-width="1.4"/>
+<text x="995" y="317" text-anchor="middle" font-size="18.5" font-weight="700" fill="#662e99">C · 2 MiB</text>
+</g>
+<text x="1100" y="317" text-anchor="middle" font-size="21" font-weight="700" fill="#9d3321">Fails</text>
+</g>
+<g id="striped-2" data-objects="100" data-full-get="fail">
+<text x="683" y="386" text-anchor="middle" font-size="20" font-weight="600" fill="#122d43">101–200</text>
+<g data-host="A" data-mib="2">
+<rect x="742" y="352" width="98" height="54" rx="6" fill="url(#offline)" stroke="#c65845" stroke-width="1.4"/>
+<text x="791" y="386" text-anchor="middle" font-size="18.5" font-weight="700" fill="#9d3321">A · 2 MiB</text>
+</g>
+<g data-host="B" data-mib="2">
+<rect x="844" y="352" width="98" height="54" rx="6" fill="#e0ecff" stroke="#9cbce7" stroke-width="1.4"/>
+<text x="893" y="386" text-anchor="middle" font-size="18.5" font-weight="700" fill="#164f9f">B · 2 MiB</text>
+</g>
+<g data-host="C" data-mib="2">
+<rect x="946" y="352" width="98" height="54" rx="6" fill="#eee6fc" stroke="#c0a2e6" stroke-width="1.4"/>
+<text x="995" y="386" text-anchor="middle" font-size="18.5" font-weight="700" fill="#662e99">C · 2 MiB</text>
+</g>
+<text x="1100" y="386" text-anchor="middle" font-size="21" font-weight="700" fill="#9d3321">Fails</text>
+</g>
+<g id="striped-3" data-objects="100" data-full-get="fail">
+<text x="683" y="455" text-anchor="middle" font-size="20" font-weight="600" fill="#122d43">201–300</text>
+<g data-host="A" data-mib="2">
+<rect x="742" y="421" width="98" height="54" rx="6" fill="url(#offline)" stroke="#c65845" stroke-width="1.4"/>
+<text x="791" y="455" text-anchor="middle" font-size="18.5" font-weight="700" fill="#9d3321">A · 2 MiB</text>
+</g>
+<g data-host="B" data-mib="2">
+<rect x="844" y="421" width="98" height="54" rx="6" fill="#e0ecff" stroke="#9cbce7" stroke-width="1.4"/>
+<text x="893" y="455" text-anchor="middle" font-size="18.5" font-weight="700" fill="#164f9f">B · 2 MiB</text>
+</g>
+<g data-host="C" data-mib="2">
+<rect x="946" y="421" width="98" height="54" rx="6" fill="#eee6fc" stroke="#c0a2e6" stroke-width="1.4"/>
+<text x="995" y="455" text-anchor="middle" font-size="18.5" font-weight="700" fill="#662e99">C · 2 MiB</text>
+</g>
+<text x="1100" y="455" text-anchor="middle" font-size="21" font-weight="700" fill="#9d3321">Fails</text>
+</g>
+<line x1="634" y1="501" x2="1148" y2="501" stroke="#99cfc4" stroke-width="1.6"/>
+<text x="891" y="554" text-anchor="middle" font-size="27" font-weight="700" fill="#9d3321">300 of 300 objects unreadable</text>
+</g>
+<rect x="30" y="611" width="40" height="25" rx="4" fill="url(#offline)" stroke="#c65845" stroke-width="1.5"/>
+<text x="84" y="631" text-anchor="start" font-size="20" font-weight="600" fill="#9d3321">Unavailable on A</text>
+<text x="1170" y="631" text-anchor="end" font-size="20" font-weight="400" fill="#435e74">100 × 6 MiB on the left and 300 × 2 MiB on the right both total 600 MiB.</text>
+</g></svg>

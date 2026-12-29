@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2480" height="956" viewBox="0 0 2480 956" xml:lang="zh-CN" role="img" aria-labelledby="title desc">
+<title id="title">从键到物理段与对象的条带化存储</title>
+<desc id="desc">左侧从键定位到分区 512 的主节点 M1，再到 VSegment 2 和三个物理段。右侧一个对象在逻辑上连续，占用的条带按顺序分布在主机 A、B、C 的三个成员上。</desc>
+<rect x="0" y="0" width="2480" height="956" rx="0" fill="#ffffff" stroke="none" stroke-width="2"/>
+<g font-family="Arial, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<g id="placement" transform="translate(0,18)">
+<text x="600" y="48" text-anchor="middle" font-size="37" font-weight="700" fill="#122d43">从键到物理段</text>
+<rect x="220" y="88" width="760" height="62" fill="#fff" stroke="#bd3d29" stroke-width="2.5" rx="6"/>
+<text x="600" y="127" font-size="29" fill="#142e45" font-weight="600" text-anchor="middle">客户端　　Put / Get (key)　→　分区 512</text>
+<path d="M600 150L600 188" fill="none" stroke="#bd3d29" stroke-width="2.6"/><path fill="#bd3d29" d="M593 186h14l-7 10z"/>
+<text x="620" y="181" font-size="24" fill="#4a6376" font-weight="500" text-anchor="start">PartitionRouter · 本地路由</text>
+<rect x="220" y="198" width="760" height="94" fill="#fff" stroke="#037964" stroke-width="2.5" rx="10"/>
+<text x="600" y="233" font-size="29" fill="#142e45" font-weight="600" text-anchor="middle">SubMaster M1　·　分区 512 的主节点</text>
+<text x="600" y="270" font-size="26" fill="#142e45" font-weight="500" text-anchor="middle">对象的一份副本位于 VSegment 2</text>
+<path d="M772 293L963 354" fill="none" stroke="#d36606" stroke-width="4"/>
+<path fill="#d36606" d="M957 344l16 13-21 2z"/>
+<rect x="38" y="360" width="352" height="148" fill="#fff" stroke="#bd3d29" stroke-width="2.5" rx="15"/>
+<text x="214" y="402" font-size="29" fill="#142e45" font-weight="600" text-anchor="middle">VSegment 0</text>
+<rect x="38" y="649" width="352" height="179" fill="#f5f8fb" stroke="#94aab7" stroke-width="2" rx="8"/>
+<rect x="424" y="360" width="352" height="148" fill="#fff" stroke="#bd3d29" stroke-width="2.5" rx="15"/>
+<text x="600" y="402" font-size="29" fill="#142e45" font-weight="600" text-anchor="middle">VSegment 1</text>
+<rect x="424" y="649" width="352" height="179" fill="#f5f8fb" stroke="#94aab7" stroke-width="2" rx="8"/>
+<rect x="810" y="360" width="352" height="148" fill="#fff7e6" stroke="#d56608" stroke-width="4" rx="15"/>
+<text x="986" y="402" font-size="29" fill="#142e45" font-weight="600" text-anchor="middle">VSegment 2</text>
+<rect x="810" y="649" width="352" height="179" fill="#f5f8fb" stroke="#94aab7" stroke-width="2" rx="8"/>
+<path d="M108 482L108 676" fill="none" stroke="#fff" stroke-width="7"/>
+<path d="M108 482L108 676" fill="none" stroke="#adbbca" stroke-width="2"/>
+<path d="M214 482L494 676" fill="none" stroke="#fff" stroke-width="7"/>
+<path d="M214 482L494 676" fill="none" stroke="#adbbca" stroke-width="2"/>
+<path d="M320 482L880 676" fill="none" stroke="#fff" stroke-width="7"/>
+<path d="M320 482L880 676" fill="none" stroke="#adbbca" stroke-width="2"/>
+<path d="M494 482L214 676" fill="none" stroke="#fff" stroke-width="7"/>
+<path d="M494 482L214 676" fill="none" stroke="#adbbca" stroke-width="2"/>
+<path d="M600 482L600 676" fill="none" stroke="#fff" stroke-width="7"/>
+<path d="M600 482L600 676" fill="none" stroke="#adbbca" stroke-width="2"/>
+<path d="M706 482L986 676" fill="none" stroke="#fff" stroke-width="7"/>
+<path d="M706 482L986 676" fill="none" stroke="#adbbca" stroke-width="2"/>
+<path d="M880 482L320 676" fill="none" stroke="#fff" stroke-width="7"/>
+<path d="M880 482L320 676" fill="none" stroke="#d56608" stroke-width="5"/>
+<path d="M986 482L706 676" fill="none" stroke="#fff" stroke-width="7"/>
+<path d="M986 482L706 676" fill="none" stroke="#d56608" stroke-width="5"/>
+<path d="M1092 482L1092 676" fill="none" stroke="#fff" stroke-width="7"/>
+<path d="M1092 482L1092 676" fill="none" stroke="#d56608" stroke-width="5"/>
+<rect x="60" y="425" width="96" height="57" fill="#fff" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="108" y="461" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">m0</text>
+<rect x="60" y="676" width="96" height="85" fill="#e3ebf0" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="108" y="711" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">VS0</text>
+<text x="108" y="743" font-size="21" fill="#142e45" font-weight="500" text-anchor="middle">物理区间</text>
+<rect x="166" y="425" width="96" height="57" fill="#fff" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="214" y="461" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">m1</text>
+<rect x="166" y="676" width="96" height="85" fill="#e3ebf0" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="214" y="711" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">VS1</text>
+<text x="214" y="743" font-size="21" fill="#142e45" font-weight="500" text-anchor="middle">物理区间</text>
+<rect x="272" y="425" width="96" height="57" fill="#fff" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="320" y="461" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">m2</text>
+<rect x="272" y="676" width="96" height="85" fill="#ffcd75" stroke="#d56608" stroke-width="2.5" rx="8"/>
+<text x="320" y="711" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">VS2</text>
+<text x="320" y="743" font-size="21" fill="#142e45" font-weight="500" text-anchor="middle">物理区间</text>
+<text x="214" y="802" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">物理段 1（主机 A）</text>
+<rect x="446" y="425" width="96" height="57" fill="#fff" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="494" y="461" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">m0</text>
+<rect x="446" y="676" width="96" height="85" fill="#e3ebf0" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="494" y="711" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">VS0</text>
+<text x="494" y="743" font-size="21" fill="#142e45" font-weight="500" text-anchor="middle">物理区间</text>
+<rect x="552" y="425" width="96" height="57" fill="#fff" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="600" y="461" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">m1</text>
+<rect x="552" y="676" width="96" height="85" fill="#e3ebf0" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="600" y="711" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">VS1</text>
+<text x="600" y="743" font-size="21" fill="#142e45" font-weight="500" text-anchor="middle">物理区间</text>
+<rect x="658" y="425" width="96" height="57" fill="#fff" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="706" y="461" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">m2</text>
+<rect x="658" y="676" width="96" height="85" fill="#ffcd75" stroke="#d56608" stroke-width="2.5" rx="8"/>
+<text x="706" y="711" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">VS2</text>
+<text x="706" y="743" font-size="21" fill="#142e45" font-weight="500" text-anchor="middle">物理区间</text>
+<text x="600" y="802" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">物理段 2（主机 B）</text>
+<rect x="832" y="425" width="96" height="57" fill="#ffe3aa" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="880" y="461" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">m0</text>
+<rect x="832" y="676" width="96" height="85" fill="#e3ebf0" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="880" y="711" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">VS0</text>
+<text x="880" y="743" font-size="21" fill="#142e45" font-weight="500" text-anchor="middle">物理区间</text>
+<rect x="938" y="425" width="96" height="57" fill="#ffe3aa" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="986" y="461" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">m1</text>
+<rect x="938" y="676" width="96" height="85" fill="#e3ebf0" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="986" y="711" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">VS1</text>
+<text x="986" y="743" font-size="21" fill="#142e45" font-weight="500" text-anchor="middle">物理区间</text>
+<rect x="1044" y="425" width="96" height="57" fill="#ffe3aa" stroke="#0a8dbe" stroke-width="2.5" rx="8"/>
+<text x="1092" y="461" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">m2</text>
+<rect x="1044" y="676" width="96" height="85" fill="#ffcd75" stroke="#d56608" stroke-width="2.5" rx="8"/>
+<text x="1092" y="711" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">VS2</text>
+<text x="1092" y="743" font-size="21" fill="#142e45" font-weight="500" text-anchor="middle">物理区间</text>
+<text x="986" y="802" font-size="26" fill="#142e45" font-weight="600" text-anchor="middle">物理段 3（主机 C）</text>
+<text x="600" y="896" text-anchor="middle" font-size="26" font-weight="500" fill="#435e74">三个橙色区间是 VSegment 2 的成员，均来自分区 512 的配额。</text>
+</g>
+<rect x="1224" y="12" width="1244" height="932" rx="22" fill="#eef4f8" stroke="#bfcedb" stroke-width="2"/>
+<path d="M1164 392L1223 42V909L1164 512Z" fill="#fff4df"/><path d="M1164 392L1223 42M1164 512L1223 909" stroke="#d98420" stroke-dasharray="10 7" stroke-width="2.8" fill="none"/>
+<g id="enlarged" transform="translate(1246,0)">
+<rect x="23" y="36" width="245" height="56" rx="10" fill="#ffcf7f" stroke="none" stroke-width="2"/>
+<text x="145" y="74" text-anchor="middle" font-size="32" font-weight="700" fill="#122d43">VSegment 2</text>
+<text x="294" y="76" text-anchor="start" font-size="36" font-weight="700" fill="#122d43">一个对象如何按条带存储</text>
+<rect x="12" y="124" width="1176" height="404" rx="13" fill="#ffffff" stroke="#c5d5df" stroke-width="2"/>
+<rect x="12" y="554" width="1176" height="362" rx="13" fill="#ffffff" stroke="#c5d5df" stroke-width="2"/>
+<text x="41" y="177" text-anchor="start" font-size="30" font-weight="700" fill="#122d43">条带在三个成员上的分布</text>
+<text x="1150" y="177" text-anchor="end" font-size="25" font-weight="500" fill="#435e74">彩色标出该对象跨越的条带</text>
+<g transform="translate(0,22)">
+<text x="132" y="224" text-anchor="middle" font-size="26" font-weight="700" fill="#435e74">成员 / 主机</text>
+<text x="384" y="224" text-anchor="middle" font-size="26" font-weight="700" fill="#435e74">第 1 轮</text>
+<text x="662" y="224" text-anchor="middle" font-size="26" font-weight="700" fill="#435e74">第 2 轮</text>
+<text x="940" y="224" text-anchor="middle" font-size="26" font-weight="700" fill="#435e74">第 3 轮</text>
+<g id="members">
+<g id="m0" data-host="A">
+<rect x="30" y="240" width="1140" height="70" rx="7" fill="#f5f8fb"/>
+<text x="132" y="284" text-anchor="middle" font-size="28" font-weight="700" fill="#086860">m0 / A</text>
+<g data-stripe="0" data-member="m0">
+<rect x="246.6" y="240" width="274.8" height="70" rx="6" fill="#edf1f5"/>
+<text x="384" y="284" text-anchor="middle" font-size="27" font-weight="700" fill="#748599">条带 0</text>
+</g>
+<g data-stripe="3" data-member="m0">
+<rect x="524.6" y="240" width="274.8" height="70" rx="6" fill="#e0f5f0"/>
+<text x="662" y="284" text-anchor="middle" font-size="27" font-weight="700" fill="#086860">条带 3</text>
+</g>
+<g data-stripe="6" data-member="m0">
+<rect x="802.6" y="240" width="274.8" height="70" rx="6" fill="#e0f5f0"/>
+<text x="940" y="284" text-anchor="middle" font-size="27" font-weight="700" fill="#086860">条带 6</text>
+</g>
+<text x="1122" y="284" text-anchor="middle" font-size="27" font-weight="600" fill="#435e74">…</text>
+</g>
+<g id="m1" data-host="B">
+<rect x="30" y="319" width="1140" height="70" rx="7" fill="#f5f8fb"/>
+<text x="132" y="363" text-anchor="middle" font-size="28" font-weight="700" fill="#1655ad">m1 / B</text>
+<g data-stripe="1" data-member="m1">
+<rect x="246.6" y="319" width="274.8" height="70" rx="6" fill="#e5efff"/>
+<text x="384" y="363" text-anchor="middle" font-size="27" font-weight="700" fill="#1655ad">条带 1</text>
+</g>
+<g data-stripe="4" data-member="m1">
+<rect x="524.6" y="319" width="274.8" height="70" rx="6" fill="#e5efff"/>
+<text x="662" y="363" text-anchor="middle" font-size="27" font-weight="700" fill="#1655ad">条带 4</text>
+</g>
+<g data-stripe="7" data-member="m1">
+<rect x="802.6" y="319" width="274.8" height="70" rx="6" fill="#edf1f5"/>
+<text x="940" y="363" text-anchor="middle" font-size="27" font-weight="700" fill="#748599">条带 7</text>
+</g>
+<text x="1122" y="363" text-anchor="middle" font-size="27" font-weight="600" fill="#435e74">…</text>
+</g>
+<g id="m2" data-host="C">
+<rect x="30" y="397" width="1140" height="70" rx="7" fill="#f5f8fb"/>
+<text x="132" y="441" text-anchor="middle" font-size="28" font-weight="700" fill="#68359d">m2 / C</text>
+<g data-stripe="2" data-member="m2">
+<rect x="246.6" y="397" width="274.8" height="70" rx="6" fill="#f1e9fe"/>
+<text x="384" y="441" text-anchor="middle" font-size="27" font-weight="700" fill="#68359d">条带 2</text>
+</g>
+<g data-stripe="5" data-member="m2">
+<rect x="524.6" y="397" width="274.8" height="70" rx="6" fill="#f1e9fe"/>
+<text x="662" y="441" text-anchor="middle" font-size="27" font-weight="700" fill="#68359d">条带 5</text>
+</g>
+<g data-stripe="8" data-member="m2">
+<rect x="802.6" y="397" width="274.8" height="70" rx="6" fill="#edf1f5"/>
+<text x="940" y="441" text-anchor="middle" font-size="27" font-weight="700" fill="#748599">条带 8</text>
+</g>
+<text x="1122" y="441" text-anchor="middle" font-size="27" font-weight="600" fill="#435e74">…</text>
+</g>
+</g>
+</g>
+<text x="41" y="612" text-anchor="start" font-size="30" font-weight="700" fill="#122d43">VSegment 2 的逻辑空间</text>
+<text x="1150" y="612" text-anchor="end" font-size="25" font-weight="500" fill="#435e74">等长条带按 m0、m1、m2 的顺序轮转</text>
+<g transform="translate(0,186)">
+<g id="object-range">
+<rect x="228" y="494" width="620" height="58" rx="6" fill="#122d43"/>
+<text x="538" y="533" text-anchor="middle" font-size="28" font-weight="700" fill="#fff">对象</text>
+</g>
+<g id="logical-stripes">
+<g data-stripe="0" data-member="m0">
+<rect x="43.6" y="566" width="120.8" height="92" rx="6" fill="#edf1f5"/>
+<text x="104" y="604" text-anchor="middle" font-size="27" font-weight="700" fill="#748599">条带 0</text>
+<text x="104" y="641" text-anchor="middle" font-size="25" font-weight="600" fill="#748599">m0</text>
+</g>
+<g data-stripe="1" data-member="m1">
+<rect x="167.6" y="566" width="120.8" height="92" rx="6" fill="#e5efff"/>
+<text x="228" y="604" text-anchor="middle" font-size="27" font-weight="700" fill="#1655ad">条带 1</text>
+<text x="228" y="641" text-anchor="middle" font-size="25" font-weight="600" fill="#1655ad">m1</text>
+</g>
+<g data-stripe="2" data-member="m2">
+<rect x="291.6" y="566" width="120.8" height="92" rx="6" fill="#f1e9fe"/>
+<text x="352" y="604" text-anchor="middle" font-size="27" font-weight="700" fill="#68359d">条带 2</text>
+<text x="352" y="641" text-anchor="middle" font-size="25" font-weight="600" fill="#68359d">m2</text>
+</g>
+<g data-stripe="3" data-member="m0">
+<rect x="415.6" y="566" width="120.8" height="92" rx="6" fill="#e0f5f0"/>
+<text x="476" y="604" text-anchor="middle" font-size="27" font-weight="700" fill="#086860">条带 3</text>
+<text x="476" y="641" text-anchor="middle" font-size="25" font-weight="600" fill="#086860">m0</text>
+</g>
+<g data-stripe="4" data-member="m1">
+<rect x="539.6" y="566" width="120.8" height="92" rx="6" fill="#e5efff"/>
+<text x="600" y="604" text-anchor="middle" font-size="27" font-weight="700" fill="#1655ad">条带 4</text>
+<text x="600" y="641" text-anchor="middle" font-size="25" font-weight="600" fill="#1655ad">m1</text>
+</g>
+<g data-stripe="5" data-member="m2">
+<rect x="663.6" y="566" width="120.8" height="92" rx="6" fill="#f1e9fe"/>
+<text x="724" y="604" text-anchor="middle" font-size="27" font-weight="700" fill="#68359d">条带 5</text>
+<text x="724" y="641" text-anchor="middle" font-size="25" font-weight="600" fill="#68359d">m2</text>
+</g>
+<g data-stripe="6" data-member="m0">
+<rect x="787.6" y="566" width="120.8" height="92" rx="6" fill="#e0f5f0"/>
+<text x="848" y="604" text-anchor="middle" font-size="27" font-weight="700" fill="#086860">条带 6</text>
+<text x="848" y="641" text-anchor="middle" font-size="25" font-weight="600" fill="#086860">m0</text>
+</g>
+<g data-stripe="7" data-member="m1">
+<rect x="911.6" y="566" width="120.8" height="92" rx="6" fill="#edf1f5"/>
+<text x="972" y="604" text-anchor="middle" font-size="27" font-weight="700" fill="#748599">条带 7</text>
+<text x="972" y="641" text-anchor="middle" font-size="25" font-weight="600" fill="#748599">m1</text>
+</g>
+<g data-stripe="8" data-member="m2">
+<rect x="1035.6" y="566" width="120.8" height="92" rx="6" fill="#edf1f5"/>
+<text x="1096" y="604" text-anchor="middle" font-size="27" font-weight="700" fill="#748599">条带 8</text>
+<text x="1096" y="641" text-anchor="middle" font-size="25" font-weight="600" fill="#748599">m2</text>
+</g>
+</g>
+</g></g></g></svg>

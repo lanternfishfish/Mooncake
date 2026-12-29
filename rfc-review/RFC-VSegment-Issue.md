@@ -1,247 +1,272 @@
-# [RFC]: [Store] Parallel I/O for a single replica with VSegment striping
+# [RFC]: [SubMaster] VSegment striping for parallel I/O on one memory replica
 
-> [Chinese review draft](RFC-VSegment-Issue.zh-CN.md) · The English version is authoritative. Both drafts use the same section and figure numbers. Section 13 lists the proposed tests and open questions.
+> Sub-RFC of [LinQuickDev/Mooncake#68](https://github.com/LinQuickDev/Mooncake/issues/68) · [Parent RFC in Chinese, #69](https://github.com/LinQuickDev/Mooncake/issues/69) · [Chinese review draft of this proposal](RFC-VSegment-Issue.zh-CN.md). The English text is authoritative.
 
 ### Changes proposed
 
-- **Status** — Draft, open for review.
-- **Target** — `kvcache-ai/Mooncake`. The proposal covers replica placement, metadata responses and client transfer submission in the C++ implementation of `mooncake-store`.
-- **Scope** — Add an opt-in way to stripe one memory replica across several hosts. Start with a single Master and the existing Put and Get APIs. Section 9 covers deployments with SubMasters.
-- **Related work** — [VSegment striping and the partitioned metadata plane, #5446](https://github.com/kvcache-ai/Mooncake/issues/5446) · [SubMaster proposal, LinQuickDev/Mooncake#68](https://github.com/LinQuickDev/Mooncake/issues/68).
+- **Status** — Draft for discussion in `kvcache-ai/Mooncake`.
+- **Scope** — Define how the VSegment submodule in SubMaster places a memory replica across several Mooncake Store instances and how the C++ client transfers its bytes.
+- **Dependency** — The parent RFC defines partition ownership, routing, admission, replication of metadata and recovery. This proposal uses those mechanisms and keeps the existing Put and Get APIs.
+- **Review focus** — The placement unit, the descriptor returned by the owner, the stripe mapping and the state that must survive a change of owner.
 
 ## 1. Overview
 
-We propose **VSegment** so that a single Put or Get can use the combined bandwidth of several storage hosts. A VSegment groups equal-sized physical ranges on different hosts into one logical segment. It divides the logical segment into fixed-size stripes and maps them to the physical ranges in round-robin order.
+The SubMaster that owns a partition decides where to place each replica. With **VSegment**, it can allocate a single logical range backed by memory on several hosts. The client uses the layout returned by the owner to transfer different parts of that replica in parallel.
 
-- **The Master** reserves the ranges once when it creates a VSegment. It then allocates one contiguous logical range per replica. Many replicas can share the same layout.
-- **The client** uses the replica descriptor and the VSegment layout to split a Put or Get into transfers. Transfer Engine moves the bytes directly between the client and the storage hosts.
-- **The resource pool** limits which physical ranges the Master can reserve. One default pool suffices for a single Master. Partitioned deployments can use the same transfer protocol with a pool per partition.
+VSegment runs inside SubMaster. The partition determines who may allocate space, which registered Segments may supply it and which allocation records the standby must recover. Transfer Engine moves object bytes directly between the client and the Stores.
 
-The first version covers striping for memory replicas only. Other storage media are outside its scope. Striping preserves the configured replica count. This proposal adds no erasure coding or repair mechanism and requires no new Master role, partition table or coordination service.
+The first version covers memory replicas only. Striping preserves the configured replica count and adds no redundancy. Other storage media, erasure coding and repair are outside the scope of this proposal.
 
 ## 2. Motivation
 
-Mooncake Store currently places each memory replica in a single physical segment. All reads and writes to that replica go to one storage host. For large objects, that host's bandwidth can become the bottleneck even when other hosts have bandwidth to spare.
+Mooncake Store currently places each ordinary memory replica in a single physical segment. All reads and writes to that replica go to one storage host. For large objects, that host's bandwidth can become the bottleneck even when other hosts have bandwidth to spare.
 
 Our goal is to let a single Put or Get use the combined bandwidth of several storage hosts. This can reduce latency for large objects without increasing the replica count.
 
 ## 3. Terminology
 
-| Term | Meaning |
+| Term | Meaning in this RFC |
 | --- | --- |
-| Physical segment (psegment) | A memory segment (`Segment`) mounted by a client in Mooncake Store. |
-| Extent | A contiguous range identified by a physical segment instance, a starting offset and a length. |
-| Resource pool | The storage available to an allocator. A pool may contain whole segments or ranges within them. |
-| VSegment | One logical address space backed by an ordered list of equal-sized extents from a single pool. |
-| Layout | The mapping from logical offsets to physical ranges. The member list, stripe size and mapping version define it. |
-| Member | An extent in that list. Its position, starting at 0, determines which stripes it holds. |
-| Stripe | A fixed-size logical range mapped to one member. A member holds many stripes in the example. |
-| Replica | One copy of a value. An ordinary memory replica occupies an extent directly. A replica in a VSegment occupies a logical range. |
+| Partition | One of the 1,024 units of routing, ownership and recovery defined in the parent RFC. PT 512 denotes partition 512. |
+| Owner / standby | The owner serves metadata requests for a partition. A standby replays its OpLog to maintain a recoverable copy of its metadata. |
+| Segment / extent | A Segment is a physical memory region registered by a Store. An extent is a contiguous range within that Segment. |
+| Partition quota | The ranges of each Segment that the control plane assigns to a partition for allocation. |
+| VSegment | A logical address space managed within one partition. Its layout lists equal-sized extents in a fixed order. |
+| Member | One extent in the layout. Its index is zero-based. Member m0 in the example spans 64 MiB. |
+| Stripe | A fixed-size slice of the logical address space backed by a slice of one member. A 64 MiB member holds 32 stripes of 2 MiB each. |
+| Replica / transfer fragment | A replica is one copy of the value. For VSegment I/O each fragment must fit within one stripe and one local buffer slice. |
 
 ## 4. Architecture
 
-![The Master places one 10 MiB replica in VSegment 2. Its three members occupy separate extents on hosts A, B and C.](vsegment-rfc/overview.png)
+### Deployment in Mooncake Store
 
-*Figure 1. The orange lines trace one replica to the three extents of VSegment 2. VSegments 0 and 1 reserve separate extents on the same segments. Object bytes travel directly between the client and the hosts.*
+![The single active Master is on the left. On the right, each SubMaster manages VSegment state by partition and the Mooncake Store client plans transfers to three Stores.](vsegment-subrfc/deployment.png)
 
-| Component | Responsibility | When it participates |
-| --- | --- | --- |
-| Master | Chooses a placement, reserves a range and tracks replica state and leases. | Metadata operations, including `PutStart` and `GetReplicaList`. |
-| Pool allocator | Tracks physical reservations for ordinary replicas and VSegment members together. | Direct physical allocation, VSegment creation and retirement. |
-| Client | Matches a descriptor to a layout, maps the requested range and waits for all required fragments. | Each Put or Get using a VSegment. |
-| Transfer Engine | Transfers the submitted physical ranges to or from the storage hosts. | Data transfer. |
+*Figure 1. Adapted from the [SubMaster deployment view](https://github.com/LinQuickDev/Mooncake/issues/68). On the right, VSegmentService selects the VSegmentManager for the partition. In the client, VSegmentTransferPlanner maps the replica to stripes and TransferSubmitter submits the transfers to Transfer Engine.*
 
-![The left side shows a single extent on A. On the right, six equal-width stripes intersect the same value and the client can transfer data to A, B and C concurrently.](vsegment-rfc/placement.png)
+Each `mooncake_master` process running in `submaster` mode embeds a CVM. The leader CVM publishes ownership. M1 owns PT 512 and M3 is its standby. M3 can simultaneously own other partitions. The three Stores in this example run on different hosts.
 
-*Figure 2. The dark bar is one 10 MiB value. Each colored box on the right is a 2 MiB stripe labeled with its member. The replica starts halfway through the first stripe shown and ends halfway through the last.*
+| Process | Modules and responsibilities |
+| --- | --- |
+| Mooncake Store client | `Client` calls `MasterClient` for metadata. `PartitionRouter` resolves the owner locally. `VSegmentTransferPlanner` builds a plan and `TransferSubmitter` submits it to Transfer Engine. |
+| SubMaster M1 | `MasterService` checks that the partition can serve the request. `VSegmentService` selects its `VSegmentManager`, which owns the layouts, member reservations and logical allocations for PT 512. |
+| SubMaster M3 | Replays object and VSegment changes for PT 512. It may serve this partition only after the handoff and readiness checks in the parent RFC. |
+| Stores A, B and C | Register their Segments and expose data through Transfer Engine endpoints. The control plane assigns partition quotas against the registered Segments. |
 
-Both examples use a single replica. On the left, the client reads all 10 MiB from A. On the right, the client can read 3 MiB from A, 3 MiB from B and 4 MiB from C in parallel. A Put uses the same layout with the data flowing in the opposite direction.
+### Logical view of a request
+
+![The left panel traces a key through M1, the owner of partition 512, to VSegment 2 and three physical Segments. The right panel shows how the stripes of one object map to m0, m1 and m2.](vsegment-subrfc/mapping-overview.png)
+
+*Figure 2. The three orange extents on the left form VSegment 2. On the right, the stripes that hold the object are colored by member. The object occupies one contiguous logical range, with its bytes distributed across hosts A, B and C.*
+
+1. Under the default tenant, `CRC32C("kv-527")` is `0x15816e00`. The low 10 bits give `partition_id = 512`. For other tenants the hash input is `tenant_id + NUL + key`.
+2. `MasterClient` looks up PT 512 in the local routing table. It sends the metadata RPC to M1. On a cache hit, this lookup requires no etcd round trip.
+3. For a Put, M1 reserves a logical range in a VSegment belonging to PT 512. For a Get, it looks up the committed replica. In either case the response includes the placement and the layout needed to reach the Stores.
 
 ## 5. Replica descriptor and layout
 
-We propose keeping both placements under `Replica`. With `ReplicaType::MEMORY`, the descriptor points directly to a physical range. With `ReplicaType::VSEGMENT`, it identifies a logical range. The client uses `vsegment_id` to find the layout shared by all replicas in that VSegment.
+Both placements use `Replica`. A `ReplicaType::MEMORY` descriptor points to a physical range. A `ReplicaType::VSEGMENT` descriptor identifies a logical range within a VSegment.
 
-| Proposed transfer metadata | Contents | Example from Figure 1 |
+**Keep `partition_id` in both `VSegmentDescriptor` and `VSegmentLayoutEntry`.** The descriptor records where the replica was allocated. The owner can change while the partition and the location of the replica stay the same.
+
+| Structure | Fields | Purpose |
 | --- | --- | --- |
-| `VSegmentDescriptor` in `Replica::Descriptor` | `vsegment_id`, `logical_offset`, `length` | VSegment 2, 3 MiB, 10 MiB |
-| `VSegmentLayoutEntry`, once per VSegment | `vsegment_id`, medium, stripe size, mapping version and ordered members | VSegment 2, memory, 2 MiB, round-robin mapping, m0/m1/m2 |
-| Member record | Segment identity and generation, extent base offset and length | m0 occupies 64 MiB in segment 1 on A. |
+| `VSegmentDescriptor` in `Replica::Descriptor` | `partition_id`, `vsegment_id`, `logical_offset`, `length`, `operation_id` | Locate one replica in its partition and associate the write with its reservation. |
+| `VSegmentLayoutEntry` | `partition_id`, `vsegment_id`, `stripe_size`, `logical_capacity`, `mapping_algorithm`, `checksum`, `members` | Describe the mapping shared by replicas in this VSegment. |
+| `VSegmentLayoutMember` | `segment_id`, `base_offset`, `length`, `endpoint`, `base_address` | Describe the reserved extent and the current access information resolved by the owner. |
 
-These fields describe placement. The existing replica identity and status still apply. A response can return the layout alongside the descriptors and include it only once per VSegment in a batch. A client with a valid copy may reuse it.
+The numbers in Figure 2 are example identifiers. The C++ descriptor stores `partition_id` and `vsegment_id` as strings. The owner can send a layout once per VSegment in a batch. The client finds the layout by `vsegment_id` and checks its `partition_id` against the descriptor. A missing layout, a partition mismatch or an invalid layout must stop the transfer before submission. The member order and extent locations remain fixed for the lifetime of the VSegment. The owner obtains current endpoints from the mounted Segment view.
 
-A VSegment ID is unique across pools. Its layout is immutable. A change to the member extents, member order, medium or stripe mapping requires a new ID. The current endpoint for a member is resolved separately. Reusing an endpoint name cannot make a replacement segment the original member.
+The partition `epoch` governs authority to mutate state. Interfaces carrying routing context validate it under the parent RFC. The stripe calculation uses the layout and the logical offset. Neither the identity of the current owner nor its epoch enters that calculation.
 
-## 6. Resource pools and VSegment lifetime
+## 6. Allocation within a partition
 
 ### Creating a VSegment
 
-With a single Master, the default pool covers all eligible memory. The Master chooses the member count, extent size and stripe size. It gives `VSegmentManager` an allocator restricted to this pool. To create VSegment 2, the manager reserves one 64 MiB extent on each of A, B and C. It publishes the layout only after securing all three. If any reservation fails, it releases the extents already reserved for that attempt.
+The owner uses the partition's Segment view and quota to select eligible physical ranges. When several partitions share a Segment, the ranges assigned to different partitions must be disjoint. In the example, the manager for PT 512 reserves one 64 MiB extent on each of A, B and C. It publishes VSegment 2 only when all three reservations succeed. If a reservation fails, the manager releases the unpublished extents from that attempt.
 
-A pool can serve ordinary replicas before any VSegment exists. For a write using striping, the Master first looks for a suitable logical range in an existing VSegment. If none fits, it can create another from the pool's remaining space. It can also prepare one in advance.
+More than one VSegment can belong to PT 512. On a write, the manager first looks for a suitable free logical range. If none fits, it may create another VSegment within the partition quota. A write to PT 512 cannot use physical ranges assigned to PT 511, even if the same SubMaster later owns both partitions.
 
-### Can a fully allocated pool accept another write?
+### Physical reservations and logical free space
 
-Yes, if a VSegment still has a suitable logical range. Suppose the three members of VSegment 2 consume the last available physical space in the pool. They provide 192 MiB of logical capacity. If the first 3 MiB are in use, the 10 MiB write in Figure 2 leaves 179 MiB available in that VSegment.
+The three members provide 192 MiB of logical capacity. Suppose they consume all remaining eligible physical space and the first 3 MiB of VSegment 2 are occupied. A 10 MiB write at `[3, 13)` MiB leaves 179 MiB available for later writes.
 
-After safe eviction of this replica, VSegment 2 has 189 MiB free again. The pool still has zero unassigned physical bytes. Even after the last replica is evicted, the Master may keep the empty VSegment for reuse. Only retiring the VSegment returns its member extents to the pool.
+Safely reclaiming that replica restores 189 MiB of logical space. Its member extents remain reserved. The manager can reuse an empty VSegment and returns its extents to the partition only on retirement.
 
-## 7. Stripe mapping and range reads
+## 7. Stripe mapping
 
-Let `L` be a byte offset from the start of the VSegment, `S` the stripe size and `N` the member count. For the round-robin layout, `base[i]` is the starting offset of member `i` in its physical segment.
+Each column in the upper right of [Figure 2](vsegment-subrfc/mapping-overview.png) represents one round. Reading each column from m0 to m2 and proceeding left to right gives the logical order of the stripes in VSegment 2.
+
+With 2 MiB stripes, the first round places stripes 0, 1 and 2 on m0, m1 and m2 respectively. Stripe 3 begins the next round. It follows stripe 0 on m0, at offset 2 MiB within that member and logical offset 6 MiB in the VSegment.
+
+Let `L` be a logical byte offset in the VSegment, `S` the stripe size and `N` the number of members. Let `base[i]` be the starting offset of member `i` in its physical Segment. Round-robin mapping first identifies the stripe and member, then locates the byte within the Segment.
 
 ```text
 stripe        = floor(L / S)
 member        = stripe mod N
-segmentOffset = base[member] + floor(stripe / N) * S + (L mod S)
+memberOffset  = floor(stripe / N) * S + (L mod S)
+segmentOffset = base[member] + memberOffset
 ```
 
-In VSegment 2, m0, m1 and m2 are on A, B and C respectively. Each 64 MiB member holds 32 stripes of 2 MiB each. The Master places the example replica at `[3, 13)` MiB. Its first 1 MiB goes to m1, four full stripes go to m2, m0, m1 and m2, and the last 1 MiB goes to m0.
+## 8. Put and Get in Mooncake Store
 
-![One logical range maps to member-relative ranges from 2 to 5 MiB on m0, 1 to 4 MiB on m1 and 0 to 4 MiB on m2.](vsegment-rfc/mapping.png)
+### Reserving space on the owner
 
-*Figure 3. The upper scale starts at the beginning of VSegment 2. Each lower scale starts at the beginning of that member's extent. All ranges are half-open.*
-
-For a read of `[4, 8)` MiB **within the value**, the client first adds the replica's 3 MiB logical offset. It then splits `[7, 11)` MiB at the stripe boundaries.
-
-| In VSegment 2 | Relative to the member base | In the destination buffer |
-| --- | --- | --- |
-| `[7, 8)` MiB | m0 on A · `[3, 4)` MiB | `[0, 1)` MiB |
-| `[8, 10)` MiB | m1 on B · `[2, 4)` MiB | `[1, 3)` MiB |
-| `[10, 11)` MiB | m2 on C · `[2, 3)` MiB | `[3, 4)` MiB |
-
-The client also splits at local buffer boundaries. Each fragment has a destination offset, so transfers can finish in any order. Full reads, range reads and writes use the same mapping.
-
-## 8. Put, Get and eviction
-
-### Put
-
-On `PutStart`, the Master reserves a logical range and returns the descriptor and layout. The client writes directly to each host through Transfer Engine.
-
-The sequence below totals the bytes written to each host in Figure 2. Each host may receive several fragments. The client commits the replica only after every fragment succeeds.
+The following sequences show the main C++ modules for the single-replica example. They omit RPC wrappers, abbreviate argument lists and show a layout cache miss on the owner.
 
 ```mermaid
 sequenceDiagram
-    participant M as Master
-    participant C as Client
-    participant HA as Host A
-    participant HB as Host B
-    participant HC as Host C
-    C->>M: PutStart(key, 10 MiB)
-    M-->>C: Descriptor and layout for VSegment 2
-    par m0
-        C->>HA: 3 MiB
-    and m1
-        C->>HB: 3 MiB
-    and m2
-        C->>HC: 4 MiB
-    end
-    alt All fragments succeed
-        C->>M: PutEnd
-        M->>M: Publish the complete replica
-    else Any fragment fails
-        C->>M: PutRevoke
-        M->>M: Revoke and defer reuse until safe
+    participant C as Client::Put
+    participant MC as MasterClient
+    participant MS as MasterService (M1)
+    participant VS as VSegmentService
+    participant VM as VSegmentManager (PT 512)
+    C->>MC: PutStart(kv-527)
+    MC->>MC: PartitionRouter resolves PT 512 to M1
+    MC->>MS: PutStart
+    MS->>MS: Check ownership and readiness
+    MS->>VS: StartPutReplicasOwned
+    VS->>VM: StartPut
+    VM-->>VS: Reservation in VSegment 2
+    VS-->>MS: VSegmentDescriptor
+    MS->>VS: LoadView
+    VS-->>MS: VSegment 2 view for PT 512
+    MS-->>MC: PutStart result with layout
+    MC-->>C: Replica descriptor and layout
+```
+
+At this point the bytes have not yet been written. The owner keeps the reservation pending. Readers cannot see the replica yet.
+
+### Transferring bytes and finishing the write
+
+```mermaid
+sequenceDiagram
+    participant C as Client::Put
+    participant P as VSegmentTransferPlanner
+    participant S as TransferSubmitter
+    participant T as Transfer Engine
+    participant MC as MasterClient
+    C->>P: Plan
+    P->>P: Check partition_id and layout
+    alt Invalid descriptor or layout
+        P-->>C: Reject before submission
+        C->>MC: PutRevoke
+    else Valid plan
+        P-->>C: Fragments with endpoints and offsets
+        C->>S: submitVSegment
+        S->>T: submitTransfer
+        S-->>C: TransferFuture
+        Note over S,T: Concurrent writes to Segments 1, 2 and 3
+        C->>C: Wait for the transfer result
+        alt All fragments succeeded
+            C->>MC: PutEnd
+        else A required fragment failed
+            C->>MC: PutRevoke
+        end
     end
 ```
 
-If a fragment fails, the client follows the existing `PutRevoke` path. A partial replica must never become readable. The Master must not reuse a range while an outstanding write can still reach it.
+`MasterClient` routes the final RPC to the owner. `MasterService` uses `VSegmentService::CommitPutOwned` or `VSegmentService::AbortPutOwned` to finish the reservation. A successful transfer alone does not publish the replica. A failed transfer must never expose a partial value.
 
-### Get
+### Reading the replica
 
-The client obtains a committed replica descriptor, checks the requested bounds and applies Section 7 to the requested bytes. It returns success only when all required fragments have arrived. If a required fragment fails, the client can retry the read from another complete replica if one exists. Otherwise it reports failure.
+In the example from Section 6, the 10 MiB replica of `kv-527` starts at logical offset 3 MiB. It occupies the last 1 MiB of stripe 1, all of stripes 2 through 5 and the first 1 MiB of stripe 6. A full Get can read 3 MiB from A, 3 MiB from B and 4 MiB from C in parallel. A Put uses the same layout in the opposite direction.
 
-### Eviction
+`Client` obtains the committed descriptor and layout through `MasterClient::GetReplicaList`. The planner splits the Get at stripe and local buffer boundaries. `TransferSubmitter` submits the reads to Transfer Engine. Each fragment carries its destination buffer offset, so fragments can complete in any order. The client returns success only after every required fragment has arrived. If a required member is unavailable, the client can retry from another complete replica when one exists.
 
-The Master removes the replica from lookups. Its logical range is reusable only after outstanding accesses have finished or can no longer reach it. Retirement also requires draining all live references and reservations for the VSegment.
+## 9. Partition handoff
 
-## 9. Using VSegment with SubMasters
+Suppose M3 takes over PT 512 from M1 while the Stores and their registered memory remain healthy. PT 511 keeps its own assignment. The parent RFC governs the write barrier, fencing, replay and route publication.
 
-A SubMaster handles metadata requests for the partitions it owns. The client uses its routing table to find the current owner. The owner uses the key's partition to find the storage available for placement.
+| State for `kv-527` | Before | After M3 is ready |
+| --- | --- | --- |
+| Metadata RPC target | M1 | M3 |
+| Partition and epoch | PT 512, `e` | PT 512, a newer epoch |
+| Committed replica | VSegment 2, `[3, 13)` MiB | VSegment 2, `[3, 13)` MiB |
+| Full Get of `kv-527` | A · 3 MiB, B · 3 MiB, C · 4 MiB | A · 3 MiB, B · 3 MiB, C · 4 MiB |
 
-### One-to-one binding between partitions and resource pools
+M3 reconstructs the partition's VSegment layouts, member reservations and logical allocations together with the key metadata. Once M3 verifies the backing Segments, it can return the original placement with the current access information. This handoff requires no copy of the object bytes. A delayed commit or release from M1 must not mutate the transferred state.
 
-**Each KV partition is bound to exactly one resource pool, and each pool is bound to exactly one partition.** The SubMaster quota policy assigns whole physical segments or disjoint ranges within them to partitions. The storage resources assigned to a partition form its pool.
+## 10. Failure, recovery and reclamation
 
-All keys in a partition use the same pool. The pool can supply ordinary replicas and several VSegments. To create a VSegment, the owner supplies an allocator restricted to that pool. The VSegment needs no partition map or knowledge of the quota policy. The single-Master default pool in Section 6 requires no partition binding.
-
-### A write and a change of owner
-
-Let `w` be the key for the 10 MiB value in Figure 3. Suppose `w` maps to partition 512 (PT 512) out of 1,024 partitions. The pool for PT 512 can supply one contiguous 64 MiB extent per host in this example.
-
-![PT 511 and PT 512 have separate pools. The owner changes from M1 to M3. The three members of VSegment 2 stay in the pool for PT 512.](vsegment-rfc/submaster.png)
-
-*Figure 4. The example uses a group handoff. M1 initially serves both partitions. M3 takes over group 1. The pools remain bound to their original partitions.*
-
-- **Writing `w`.** The client sends `PutStart` to M1. M1 selects VSegment 2 in the pool for PT 512 and reserves `[3, 13)` MiB. If a later write requires a new VSegment, every member must come from this pool. Even while M1 owns PT 511, it cannot use the pool for PT 511 to satisfy this write.
-- **Reading `w`.** After the handoff, the client asks M3 for the replica descriptor. M3 returns the same location for `w` in VSegment 2. The client repeats the read in Figure 3 directly from A, B and C. The handoff requires no relocation of object data.
-
-Metadata RPCs may carry a partition ID and an ownership epoch for routing and validation. The proposed transfer descriptor and layout carry neither `partition_id` nor `pool_id`. For a fixed layout and request, changing the primary or the quota policy must leave the physical ranges computed by the client unchanged.
-
-## 10. Failure and recovery
+The partition OpLog and snapshots must describe a consistent point for object metadata and VSegment state. A key index alone cannot reconstruct a reserved but empty VSegment.
 
 | Event | Required behavior |
 | --- | --- |
-| A member becomes unavailable | A full read of the example replica requires all three members. Use another complete replica when available. Striping alone provides no recovery copy. |
-| A different segment appears at a known endpoint | Check the segment instance before using the layout. Keep unverified ranges unavailable. |
-| The Master restarts | Restore layouts and physical reservations, including the members of empty VSegments, before reopening physical allocation. Reconcile committed logical ranges and pending reservations before reusing logical space. |
-| A partition changes owner | Prevent the former owner from committing writes or releasing ranges. The new owner must verify the segment instances, restore allocation state from a consistent recovery point and protect outstanding accesses before serving. |
+| Stale route or partition in transition | Apply the parent RFC's refresh or backoff rules. Resolve an uncertain write outcome before retrying an operation that may have committed. |
+| Restart or standby promotion | Recover member reservations before physical allocation. Reconcile live logical ranges and pending writes before reuse. Keep unverified ranges unavailable. |
+| Store loss or replacement | Honor Store isolation. The same endpoint name alone cannot identify the original Segment instance. If the data is gone, replaying the metadata cannot recreate it. |
+| Eviction or failed write | Prevent new access to the old placement. Reuse bytes only after outstanding transfers have finished or can no longer reach them. |
+| VSegment retirement | Drain all references and reservations before releasing any member extent. A cold reset follows the parent RFC's generation and reclamation rules. |
 
-The key index alone cannot restore an empty VSegment. Dropping its reservations during recovery could let an ordinary replica and a later write to that VSegment use the same physical bytes.
+### Failure blast radius
 
-## 11. Compatibility and deployment
+If the entire replica of `kv-527` resides on A, a full Get depends only on A. In Figure 2, the stripes span A, B and C. Losing any one of these hosts prevents a full read from that replica.
 
-The proposed default keeps ordinary memory placement. Operators can enable striping after every client that might read a VSegment can decode its descriptor and layout. If the deployment also uses SubMasters, clients must be able to route metadata requests to the current owner.
+![With only host A unavailable, full Gets fail for 100 of 300 objects under ordinary placement and all 300 under striping.](vsegment-subrfc/failure-blast-radius.png)
 
-| Layout parameter | Example | Effect |
+*Figure 3. Each row shows the placement of one object in a group of 100. On the right, several VSegments use the same three hosts. Each 6 MiB replica occupies one round of three 2 MiB stripes.*
+
+A holds 600 MiB in both cases. Losing access to those bytes prevents full reads of 100 objects on the left and 300 on the right. The ratio depends on the placement of the VSegments and the stripes each replica spans.
+
+**Partition quotas and failure domains.** If PT 511 and PT 512 use disjoint ranges of the same Segment, a failure of that Segment can affect both partitions. The control plane could assign the entire Segment to PT 512 when setting quotas. This confines a failure of that Segment alone to PT 512, at the cost of leaving any spare capacity on it unavailable to other partitions. To limit the impact of a host failure, the quota policy must consider all Segments on that host together.
+
+Varying the host sets across VSegments can reduce the number of objects that depend on any one host. Two replicas of one object can still depend on the same host even if they occupy different VSegments. For example, if the replicas span {A, B, C} and {A, D, E}, losing A prevents a full read of either replica.
+
+## 11. Deployment and compatibility
+
+Deploy SubMaster as described in the parent RFC. Enable striped placement only after every potential owner and standby can recover the partition state and all readers can decode the descriptor and layout. Existing memory placements keep their current interpretation.
+
+| Parameter | Example | Consequence |
 | --- | --- | --- |
-| Member count | 3 | The pool must offer extents on three distinct hosts. |
-| Extent size | 64 MiB | Each host must supply a contiguous range of this size. |
-| Stripe size | 2 MiB | Determines how often the mapping advances to the next member. |
+| Member count | 3 | The example needs three eligible Segments on different hosts. |
+| Member extent size | 64 MiB | Each Segment must supply a contiguous 64 MiB range within PT 512's quota. |
+| Stripe size | 2 MiB | Each member contains 32 stripes. Its length must be a multiple of the stripe size. |
 
-The values above are illustrative. A pool with 192 MiB free in total may still be unable to create this layout if one host lacks a contiguous 64 MiB range.
-
-Stopping new placements in VSegments must leave existing replicas readable. Before downgrading to binaries that lack VSegment support, drain or convert these replicas and their recovery state. The first version need not support changing the quota plan or deployment mode online.
+These values illustrate the layout. Stopping new striped placements must leave existing replicas readable. Before a downgrade to a version without VSegment support, drain or convert those replicas and their recovery state.
 
 ## 12. Relationship to existing work
 
-| Work | Relationship |
+| Reference | Scope |
 | --- | --- |
-| [Partitioned metadata plane and VSegment striping, #5446](https://github.com/kvcache-ai/Mooncake/issues/5446) | This proposal retains the multi-host layout and client-side transfer expansion. A default pool lets the single-Master path be reviewed and deployed independently. |
-| [SubMaster RFC, LinQuickDev/Mooncake#68](https://github.com/LinQuickDev/Mooncake/issues/68) · [Chinese review, #69](https://github.com/LinQuickDev/Mooncake/issues/69) | That design tracks ownership per partition. Figure 4 illustrates moving a group together. In either case the current owner manages each partition's pool, and the client maps bytes using the VSegment layout. |
+| [SubMaster #68](https://github.com/LinQuickDev/Mooncake/issues/68) · [Chinese #69](https://github.com/LinQuickDev/Mooncake/issues/69) | Parent RFC. Its partition routing, ownership, Segment registration, fencing and recovery rules apply here. This sub-RFC specifies the allocation and transfer of one memory replica within that design. |
+| [Partitioned metadata plane and striping #5446](https://github.com/kvcache-ai/Mooncake/issues/5446) | Earlier motivation and multi-host layout. The example here follows the parent's per-partition ownership model. |
 
 ## 13. Delivery, validation and open questions
 
-### Proposed delivery order
+### Suggested order
 
-1. Implement layout validation, member reservations and logical allocation under one Master. Exercise them alongside ordinary allocations in the default pool.
-2. Add descriptor and layout handling, then full and partial transfers. Validate failure handling and recovery before enabling writes.
-3. Exercise partition pools and ownership changes with the same client transfer code. Evaluate placement policy using the measurements below.
+1. Validate quota boundaries, reservation rollback and recovery of VSegment state for one partition.
+2. Exercise end-to-end Put and Get through the C++ client, including submission and completion failures.
+3. Repeat under owner changes and Store isolation. Compare ordinary and striped placement with the same replica count and network topology.
 
 ### Acceptance criteria
 
-| Area | Test | Expected result |
-| --- | --- | --- |
-| Mapping | Read the full value, the range in Figure 3 and ranges crossing both stripe and buffer boundaries. Repeat with the default pool and a partition pool using the same layout. | All bytes match. The range read in Figure 3 retrieves 1, 2 and 1 MiB from m0, m1 and m2 respectively. |
-| Publication | Fail the last member reservation, then separately fail one fragment of a Put. | No partial layout, leaked reservation or readable partial replica. |
-| Space reuse | Fill the physical pool, evict a replica, restart with an empty VSegment and finally retire it. | Logical space remains usable even with no free physical space. No ordinary allocation overlaps a reserved member before retirement. |
-| Member loss | Disconnect B during the full read in Figure 3. Reconnect a different segment under the same endpoint name. | The client retries from a complete replica or reports failure. It never reads the replacement segment through the old layout. |
-| Pool isolation | Exhaust PT 512 while PT 511 has space. Repeat with whole segments and with disjoint ranges of shared segments. | No cross-pool allocation. The same client handles both plans. |
-| Handoff | Repeat the read before and after Figure 4's handoff. Include an empty VSegment and delay a release from M1 until after the switch. | The same physical ranges yield the same bytes. M3 retains the partition bindings and all member reservations. M1 cannot release them. |
+| Test | Expected result |
+| --- | --- |
+| Route `kv-527` under the default tenant. | The client derives PT 512 and initially sends metadata RPCs to M1. Object bytes go to the registered Segments. |
+| Pair the descriptor for PT 512 with a layout for PT 511. | Planning fails before any Transfer Engine request. |
+| Exhaust PT 512's quota or fail the last member reservation. | No allocation crosses into PT 511. No incomplete layout or leaked reservation remains. |
+| Put and Get the 10 MiB object from Section 8. Repeat with a local buffer boundary inside a stripe. | The returned value matches the original byte for byte. Both directions transfer 3 MiB on A, 3 MiB on B and 4 MiB on C. |
+| Fail a fragment or replace a Store at the same endpoint. | No partial replica becomes readable. The old layout cannot authorize access to replacement memory. |
+| Isolate host A in Figure 3 while B, C and the metadata service remain available. | Full Gets fail for exactly 100 objects with ordinary placement and 300 with striping. No partial value is returned as a successful Get. |
+| Promote M3 with a live replica, an empty VSegment and a pending write. | M3 preserves the verified placement and accounts for all reservations. M1 cannot free them. In-flight writes cannot corrupt a reused range. |
 
-**Performance.** A request that fits within one stripe uses only one host. When a request spans hosts, the client must split the transfer and wait for the slowest fragment.
-
-Compare the two placements in Figure 2 at the same replica count and network topology. Measure Put and Get separately at concurrency 1. Sweep object sizes from below one stripe to many stripe rounds, then increase concurrency. Report single-object bandwidth, aggregate throughput, p99 latency, Master CPU time, physical allocation count, metadata bytes per replica and unused capacity within VSegments. Separate first use from steady state and identify where parallel transfers start to help.
+**Performance.** Measure Put and Get separately at concurrency 1, then increase concurrency. Test objects that fit in one stripe and objects that span multiple rounds. Report single-object bandwidth, throughput, p99 latency, owner CPU time, metadata bytes and unused VSegment capacity. Separate creation costs from steady state. Identify when parallelism offsets the cost of splitting and waiting for the slowest fragment.
 
 ### Open questions
 
-1. **Selection.** Should the caller request striping per write, or should the Master select it using object size and the placement policy?
-2. **Capacity.** Should mixed deployments reserve a minimum amount of physical space for ordinary replicas?
-3. **Layout delivery.** Is one layout per VSegment per response sufficient for the first version, or do repeated reads justify a client-side cache?
+1. Should callers request striping explicitly, or should the owner select it using object size and placement policy?
+2. How much free logical capacity should trigger preparation of another VSegment within a partition's quota?
+3. Is one layout per VSegment per response sufficient, or would repeated reads justify a client layout cache with explicit invalidation?
 
-### Proposed integration points
+### Implementation references
+
+The module names below refer to the [C++ implementation referenced by the parent RFC](https://github.com/LinQuickDev/Mooncake/tree/d7267916fb0a54d3bce4fce7d46be92ad4d6c07f/mooncake-store). The acceptance criteria above are proposed tests.
 
 | Area | Entry points under `mooncake-store/` |
 | --- | --- |
-| Placement, publication and reclamation | `src/master_service.cpp` |
-| Replica location and shared layout | `include/replica.h`, `include/rpc_types.h` |
-| Client lookup, range expansion and transfer submission | `src/client_service.cpp`, `src/transfer_task.cpp` |
+| Routing and owner RPCs | `src/master_client.cpp`, `src/partition/partition_router.cpp`, `src/master_service.cpp` |
+| Partition allocations | `src/vsegment/vsegment_service.cpp`, `src/vsegment/vsegment_manager.cpp` |
+| Descriptor and layout | `include/replica.h`, `include/rpc_types.h` |
+| Mapping and submission | `src/client_service.cpp`, `src/vsegment/vsegment_transfer.cpp`, `src/vsegment/vsegment_runtime.cpp`, `src/transfer_task.cpp` |

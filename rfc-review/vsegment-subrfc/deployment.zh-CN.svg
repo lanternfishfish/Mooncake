@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3882" height="2544" viewBox="0 0 3882 2544" role="img" aria-labelledby="title">
+<title id="title">SubMaster 模式下的 VSegment 部署视图</title>
+<desc>沿用 LinQuickDev/Mooncake #69 的部署视图。左侧为单活 Master，右侧为按分区维护 VSegment 状态的 SubMaster 和执行条带传输的客户端。</desc>
+<defs>
+<linearGradient id="gray" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#f5f5f5"/><stop offset="100%" stop-color="#b3b3b3"/></linearGradient>
+<linearGradient id="green" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#d5e8d4"/><stop offset="100%" stop-color="#97d077"/></linearGradient>
+<linearGradient id="blue" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#dae8fc"/><stop offset="100%" stop-color="#7ea6e0"/></linearGradient>
+<linearGradient id="orange" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffcd28"/><stop offset="100%" stop-color="#ffa500"/></linearGradient>
+<linearGradient id="red" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#f8cecc"/><stop offset="100%" stop-color="#ea6b66"/></linearGradient>
+</defs>
+<rect width="3882" height="2544" fill="#fff"/>
+<g font-family="Arial, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#000" text-anchor="middle">
+<text x="1941" y="108.2" font-size="52" font-weight="bold">SubMaster 模式下的 VSegment 部署视图</text>
+<g id="as-is">
+<rect x="80" y="200" width="1480" height="2300" rx="0" fill="white" stroke="#000" stroke-width="3"/>
+<text x="820" y="243.9" font-size="34" font-weight="bold">AS IS（单活 Master + 热备）</text>
+<rect x="140" y="290" width="1360" height="100" rx="9" fill="white" stroke="#000" stroke-width="2"/>
+<text x="820" y="351.2" font-size="32">备节点 × k（仅用于故障接管，回放全局 OpLog）</text>
+<rect x="140" y="440" width="1360" height="380" rx="32" fill="white" stroke="#000" stroke-width="2"/>
+<text x="820" y="484.2" font-size="32">Master（单活，处理所有键的请求）</text>
+<rect x="190" y="560" width="280" height="160" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="330" y="650.5" font-size="30">KV 元数据</text>
+<rect x="520" y="560" width="280" height="160" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="660" y="650.5" font-size="30">Segment 元数据</text>
+<rect x="850" y="560" width="280" height="160" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="990" y="632.8" font-size="30">分配 / 驱逐</text>
+<text x="990" y="668.2" font-size="30">后台扫描</text>
+<rect x="1180" y="560" width="280" height="160" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="1320" y="632.6" font-size="30">OpLog</text>
+<text x="1320" y="668.2" font-size="30">（全局）</text>
+<rect x="140" y="870" width="1360" height="400" rx="32" fill="white" stroke="#000" stroke-width="2"/>
+<text x="820" y="914" font-size="32">etcd</text>
+<g stroke="#666666" stroke-width="2" fill="none">
+<path fill="url(#gray)" d="M 230 986 V 1174 A 160 26 0 0 0 550 1174 V 986 A 160 26 0 0 0 230 986 Z"/>
+<path d="M 230 986 A 160 26 0 0 0 550 986"/>
+<path d="M 230 1001 A 160 26 0 0 0 550 1001"/>
+<path d="M 230 1016 A 160 26 0 0 0 550 1016"/>
+</g>
+<text x="390" y="1111.2" font-size="30">Master 选举</text>
+<text x="390" y="1146.6" font-size="30">租约</text>
+<g stroke="#666666" stroke-width="2" fill="none">
+<path fill="url(#gray)" d="M 660 986 V 1174 A 160 26 0 0 0 980 1174 V 986 A 160 26 0 0 0 660 986 Z"/>
+<path d="M 660 986 A 160 26 0 0 0 980 986"/>
+<path d="M 660 1001 A 160 26 0 0 0 980 1001"/>
+<path d="M 660 1016 A 160 26 0 0 0 980 1016"/>
+</g>
+<text x="820" y="1128.9" font-size="30">全局 OpLog</text>
+<g stroke="#666666" stroke-width="2" fill="none">
+<path fill="url(#gray)" d="M 1090 986 V 1174 A 160 26 0 0 0 1410 1174 V 986 A 160 26 0 0 0 1090 986 Z"/>
+<path d="M 1090 986 A 160 26 0 0 0 1410 986"/>
+<path d="M 1090 1001 A 160 26 0 0 0 1410 1001"/>
+<path d="M 1090 1016 A 160 26 0 0 0 1410 1016"/>
+</g>
+<text x="1250" y="1111" font-size="30">Segment</text>
+<text x="1250" y="1146.6" font-size="30">视图</text>
+<rect x="140" y="1320" width="1360" height="1120" rx="84" fill="white" stroke="#000" stroke-width="2"/>
+<text x="820" y="1364.2" font-size="32">Mooncake Store 客户端</text>
+<rect x="190" y="1420" width="1260" height="100" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="820" y="1480.5" font-size="30">所有元数据 RPC → 唯一的活跃 Master</text>
+<rect x="190" y="1560" width="1260" height="100" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="820" y="1620.5" font-size="30">内存 Segment</text>
+<rect x="190" y="1690" width="1260" height="100" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="820" y="1750.3" font-size="30">NoF Segment</text>
+<rect x="190" y="1830" width="600" height="540" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<rect x="850" y="1830" width="600" height="540" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="490" y="1873.3" font-size="30">Transfer Engine</text>
+<text x="1150" y="1873.3" font-size="30">Offloading Service</text>
+<rect x="240" y="1940" width="500" height="100" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="490" y="2000.3" font-size="30">RDMA / TCP</text>
+<rect x="240" y="2080" width="500" height="100" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="490" y="2140.3" font-size="30">NVMe-oF / GDS</text>
+<rect x="880" y="2080" width="260" height="140" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="1010" y="2142.8" font-size="30">卸载到</text>
+<text x="1010" y="2178.2" font-size="30">本地 SSD</text>
+<rect x="1160" y="2080" width="260" height="140" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="1290" y="2142.8" font-size="30">从本地 SSD</text>
+<text x="1290" y="2178.2" font-size="30">回迁</text>
+</g>
+<g id="to-be">
+<rect x="1620" y="200" width="2180" height="2300" rx="0" fill="white" stroke="#000" stroke-width="3"/>
+<text x="2710" y="243.9" font-size="34" font-weight="bold">TO BE（1024 个固定分区 + 互为主备 + VSegment）</text>
+<g id="etcd">
+<rect x="1670" y="290" width="460" height="2150" rx="36" fill="white" stroke="#000" stroke-width="2"/>
+<text x="1900" y="334" font-size="32">etcd</text>
+<g stroke="#666666" stroke-width="2" fill="none">
+<path fill="url(#gray)" d="M 1710 453 V 687 A 190 33 0 0 0 2090 687 V 453 A 190 33 0 0 0 1710 453 Z"/>
+<path d="M 1710 453 A 190 33 0 0 0 2090 453"/>
+<path d="M 1710 472 A 190 33 0 0 0 2090 472"/>
+<path d="M 1710 491 A 190 33 0 0 0 2090 491"/>
+</g>
+<text x="1900" y="611.1" font-size="28">masters/</text>
+<text x="1900" y="644.3" font-size="28">成员租约</text>
+<g stroke="#82b366" stroke-width="2" fill="none">
+<path fill="url(#green)" d="M 1710 973 V 1207 A 190 33 0 0 0 2090 1207 V 973 A 190 33 0 0 0 1710 973 Z"/>
+<path d="M 1710 973 A 190 33 0 0 0 2090 973"/>
+<path d="M 1710 992 A 190 33 0 0 0 2090 992"/>
+<path d="M 1710 1011 A 190 33 0 0 0 2090 1011"/>
+</g>
+<text x="1900" y="1131.1" font-size="28">partitions/ + route_table</text>
+<text x="1900" y="1164.3" font-size="28">分区归属与路由</text>
+<g stroke="#6c8ebf" stroke-width="2" fill="none">
+<path fill="url(#blue)" d="M 1710 1493 V 1727 A 190 33 0 0 0 2090 1727 V 1493 A 190 33 0 0 0 1710 1493 Z"/>
+<path d="M 1710 1493 A 190 33 0 0 0 2090 1493"/>
+<path d="M 1710 1512 A 190 33 0 0 0 2090 1512"/>
+<path d="M 1710 1531 A 190 33 0 0 0 2090 1531"/>
+</g>
+<text x="1900" y="1651.3" font-size="28">分区 OpLog</text>
+<text x="1900" y="1684.3" font-size="28">写入围栏 / 备节点进度</text>
+<g stroke="#666666" stroke-width="2" fill="none">
+<path fill="url(#gray)" d="M 1710 2013 V 2247 A 190 33 0 0 0 2090 2247 V 2013 A 190 33 0 0 0 1710 2013 Z"/>
+<path d="M 1710 2013 A 190 33 0 0 0 2090 2013"/>
+<path d="M 1710 2032 A 190 33 0 0 0 2090 2032"/>
+<path d="M 1710 2051 A 190 33 0 0 0 2090 2051"/>
+</g>
+<text x="1900" y="2171.1" font-size="28">segments/</text>
+<text x="1900" y="2204.3" font-size="28">描述符与挂载视图</text>
+</g>
+<g id="submaster">
+<rect x="2180" y="290" width="1550" height="100" rx="9" fill="white" stroke="#000" stroke-width="2"/>
+<text x="2955" y="351.2" font-size="32">SubMaster × N（每个分区有 1 个主节点和 1–2 个跨主机备节点，每个进程内嵌 CVM）</text>
+<rect x="2180" y="430" width="1550" height="530" rx="42" fill="white" stroke="#000" stroke-width="2"/>
+<text x="2955" y="474.2" font-size="32">SubMaster 进程 × N（分区 512 的主节点为 M1，备节点为 M3）</text>
+<rect x="2230" y="560" width="450" height="150" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="2455" y="627.8" font-size="30">KV 元数据</text>
+<text x="2455" y="663.2" font-size="30">（所负责的分区）</text>
+<rect x="2720" y="560" width="450" height="150" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="2945" y="610" font-size="30">VSegmentService</text>
+<text x="2945" y="645.4" font-size="30">VSegmentManager</text>
+<text x="2945" y="680.9" font-size="30">（每个分区一个）</text>
+<rect x="3210" y="560" width="450" height="150" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="3435" y="627.8" font-size="30">分配 / 驱逐 / 写入</text>
+<text x="3435" y="663.2" font-size="30">（本地检查分区归属）</text>
+<rect x="2230" y="760" width="450" height="150" rx="0" fill="url(#blue)" stroke="#6c8ebf" stroke-width="2"/>
+<text x="2455" y="827.8" font-size="30">按分区批量写入 OpLog</text>
+<text x="2455" y="863.2" font-size="30">（epoch 围栏）</text>
+<rect x="2720" y="760" width="450" height="150" rx="0" fill="url(#blue)" stroke="#6c8ebf" stroke-width="2"/>
+<text x="2945" y="827.8" font-size="30">备节点回放</text>
+<text x="2945" y="863.2" font-size="30">与进度上报</text>
+<rect x="3210" y="760" width="450" height="150" rx="0" fill="url(#blue)" stroke="#6c8ebf" stroke-width="2"/>
+<text x="3435" y="827.8" font-size="30">本地检查点</text>
+<text x="3435" y="863.2" font-size="30">与快照构建</text>
+<text x="3780" y="703.8" font-size="40">N</text>
+</g>
+<g id="cvm">
+<rect x="2180" y="1000" width="1550" height="350" rx="34" fill="url(#red)" stroke="#b85450" stroke-width="2"/>
+<text x="2955" y="1044.2" font-size="32">内嵌 CVM（每个 SubMaster 一个，最早注册且仍存活的实例担任主 CVM）</text>
+<rect x="2216" y="1130" width="276" height="160" rx="0" fill="url(#green)" stroke="#82b366" stroke-width="2"/>
+<text x="2354" y="1202.8" font-size="30">分区归属</text>
+<text x="2354" y="1238.2" font-size="30">与路由发布</text>
+<rect x="2520" y="1130" width="276" height="160" rx="0" fill="url(#blue)" stroke="#6c8ebf" stroke-width="2"/>
+<text x="2658" y="1202.8" font-size="30">故障接管</text>
+<text x="2658" y="1238.2" font-size="30">与备节点选择</text>
+<rect x="2824" y="1130" width="276" height="160" rx="0" fill="url(#orange)" stroke="#d79b00" stroke-width="2"/>
+<text x="2962" y="1202.8" font-size="30">再平衡</text>
+<text x="2962" y="1238.2" font-size="30">与迁移</text>
+<rect x="3128" y="1130" width="276" height="160" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="3266" y="1202.8" font-size="30">快照调度</text>
+<text x="3266" y="1238.2" font-size="30">与清理</text>
+<rect x="3432" y="1130" width="276" height="160" rx="0" fill="white" stroke="#000" stroke-width="2"/>
+<text x="3570" y="1202.8" font-size="30">HTTP 管理接口</text>
+<text x="3570" y="1238.2" font-size="30">（可选）</text>
+<text x="3780" y="1190.3" font-size="30">N</text>
+</g>
+<g id="recovery">
+<rect x="2180" y="1390" width="1550" height="270" rx="21" fill="white" stroke="#000" stroke-width="2"/>
+<text x="2955" y="1434.2" font-size="32">恢复基线</text>
+<g stroke="#666666" stroke-width="2" fill="none">
+<path fill="url(#gray)" d="M 2260 1479 V 1611 A 330 19 0 0 0 2920 1611 V 1479 A 330 19 0 0 0 2260 1479 Z"/>
+<path d="M 2260 1479 A 330 19 0 0 0 2920 1479"/>
+<path d="M 2260 1490 A 330 19 0 0 0 2920 1490"/>
+<path d="M 2260 1501 A 330 19 0 0 0 2920 1501"/>
+</g>
+<text x="2590" y="1565" font-size="30">快照存储</text>
+<text x="2590" y="1600.4" font-size="30">本地 / S3（最新版本与回退版本）</text>
+<g stroke="#666666" stroke-width="2" fill="none">
+<path fill="url(#gray)" d="M 3000 1479 V 1611 A 330 19 0 0 0 3660 1611 V 1479 A 330 19 0 0 0 3000 1479 Z"/>
+<path d="M 3000 1479 A 330 19 0 0 0 3660 1479"/>
+<path d="M 3000 1490 A 330 19 0 0 0 3660 1490"/>
+<path d="M 3000 1501 A 330 19 0 0 0 3660 1501"/>
+</g>
+<text x="3330" y="1565" font-size="30">本地检查点目录</text>
+<text x="3330" y="1600.4" font-size="30">（约每 10 分钟生成一次）</text>
+</g>
+<g id="store-client">
+<rect x="2180" y="1700" width="1550" height="740" rx="58" fill="white" stroke="#000" stroke-width="2"/>
+<text x="2955" y="1744.2" font-size="32">Mooncake Store 客户端</text>
+<rect x="2230" y="1780" width="1450" height="90" rx="0" fill="url(#orange)" stroke="#d79b00" stroke-width="2"/>
+<text x="2955" y="1835.5" font-size="30">MasterClient + PartitionRouter　·　本地缓存并监听 route_table 更新</text>
+<rect x="2230" y="1890" width="1450" height="90" rx="0" fill="url(#blue)" stroke="#6c8ebf" stroke-width="2"/>
+<text x="2955" y="1945.5" font-size="30">键 → CRC32C 低 10 位 → partition_id → 主节点 RPC → 副本描述符与布局</text>
+<rect x="2230" y="2010" width="450" height="90" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="2455" y="2064.7" font-size="28">VS2 · m0 → Store A · Segment 1</text>
+<rect x="2720" y="2010" width="450" height="90" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="2945" y="2064.7" font-size="28">VS2 · m1 → Store B · Segment 2</text>
+<rect x="3210" y="2010" width="450" height="90" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="3435" y="2064.7" font-size="28">VS2 · m2 → Store C · Segment 3</text>
+<rect x="2230" y="2140" width="1450" height="100" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="2955" y="2182.7" font-size="30">VSegmentTransferPlanner → TransferSubmitter → Transfer Engine</text>
+<text x="2955" y="2218.2" font-size="30">客户端与三个 Store 直接并行传输条带</text>
+<rect x="2230" y="2270" width="1450" height="90" rx="0" fill="url(#gray)" stroke="#666666" stroke-width="2"/>
+<text x="2955" y="2325.5" font-size="30">Offloading Service（保持不变）</text>
+</g></g></g></svg>
